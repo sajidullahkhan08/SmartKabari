@@ -4,7 +4,7 @@ abstract final class Weight {
     final rest = grams % 1000;
     if (rest == 0) return '$kg kg';
     return '${grams / 1000} kg'
-            .replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1')
+        .replaceFirst(RegExp(r'(\.\d*?)0+$'), r'$1')
         .replaceFirst(RegExp(r'\.$'), '');
   }
 
