@@ -1,0 +1,8 @@
+include: package:flutter_lints/flutter.yaml
+analyzer:
+  errors:
+    avoid_print: error
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
