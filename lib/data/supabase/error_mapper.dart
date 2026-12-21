@@ -8,7 +8,14 @@ AppFailure mapError(Object error) {
     return error;
   }
   if (error is PostgrestException) {
-    final code = error.message.split(RegExp(r'[\s:]')).first;
+    final token = error.message.split(RegExp(r'[\s:]')).first;
+    // PostgREST puts structured SQL/HTTP codes in `code` (for example 23505
+    // and PGRST301), while plpgsql `raise exception` codes arrive as the
+    // first token of `message`.
+    final code = switch (error.code) {
+      '23505' || 'PGRST301' => error.code!,
+      _ => token,
+    };
     return AppFailure(code: code, message: _message(code), isRetryable: false);
   }
   if (error is AuthException) {
@@ -17,11 +24,13 @@ AppFailure mapError(Object error) {
   if (error is SocketException || error is TimeoutException) {
     return const AppFailure(
         code: 'NETWORK',
-        message: 'Check your connection and try again.',
+        message: "Can't reach SmartKabari. Check your internet and retry.",
         isRetryable: true);
   }
   return const AppFailure(
-      code: 'UNKNOWN', message: 'Something went wrong.', isRetryable: true);
+      code: 'UNKNOWN',
+      message: 'Something went wrong. Please retry.',
+      isRetryable: true);
 }
 
 /// Auth-specific messages for the sign-in and sign-up forms.
@@ -30,7 +39,7 @@ AppFailure mapAuthError(Object error) {
   if (error is AuthRetryableFetchException) {
     return const AppFailure(
       code: 'NETWORK',
-      message: 'Check your connection and try again.',
+      message: "Can't reach SmartKabari. Check your internet and retry.",
       isRetryable: true,
     );
   }
@@ -50,7 +59,7 @@ AppFailure mapAuthError(Object error) {
   if (error is SocketException || error is TimeoutException) {
     return const AppFailure(
       code: 'NETWORK',
-      message: 'Check your connection and try again.',
+      message: "Can't reach SmartKabari. Check your internet and retry.",
       isRetryable: true,
     );
   }
@@ -84,5 +93,5 @@ String _message(String code) => switch (code) {
       'NETWORK' ||
       'TIMEOUT' =>
         "Can't reach SmartKabari. Check your internet and retry.",
-      _ => 'Something went wrong.'
+      _ => 'Something went wrong. Please retry.'
     };

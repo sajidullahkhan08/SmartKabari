@@ -6,10 +6,10 @@ import '../../../domain/models/material.dart';
 /// Feature-local catalogue state. It is intentionally not registered in
 /// `core/di/providers.dart`.
 final catalogControllerProvider =
-    AsyncNotifierProvider<CatalogController, List<Material>>(
+    AsyncNotifierProvider.autoDispose<CatalogController, List<Material>>(
         CatalogController.new);
 
-class CatalogController extends AsyncNotifier<List<Material>> {
+class CatalogController extends AutoDisposeAsyncNotifier<List<Material>> {
   @override
   Future<List<Material>> build() =>
       ref.watch(catalogRepositoryProvider).fetchMaterials();

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../domain/models/open_job.dart';
+import 'active_jobs_controller.dart';
 import 'open_jobs_controller.dart';
 
 final jobDetailControllerProvider = AsyncNotifierProvider.autoDispose
@@ -27,5 +28,8 @@ class JobDetailController
   Future<void> accept() async {
     await ref.read(collectorRepositoryProvider).acceptBooking(arg);
     ref.invalidate(openJobsControllerProvider);
+    if (ref.exists(activeJobsControllerProvider)) {
+      ref.invalidate(activeJobsControllerProvider);
+    }
   }
 }

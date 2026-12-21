@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smartkabari/core/di/providers.dart';
 import 'package:smartkabari/core/error/app_failure.dart';
 import 'package:smartkabari/features/booking/application/booking_detail_providers.dart';
+import 'package:smartkabari/features/pickups/application/pickups_controller.dart';
 
 import '../../fakes/fake_repositories.dart';
 
@@ -94,5 +95,51 @@ void main() {
     expect(ok, isTrue);
     expect(repository.calls.where((call) => call == 'cancelBooking:b1'),
         hasLength(1));
+  });
+
+  test('confirm refreshes a mounted pickups list', () async {
+    final repository = FakeCustomerBookingRepository();
+    final container = ProviderContainer(overrides: [
+      customerBookingRepositoryProvider.overrideWithValue(repository),
+    ]);
+    addTearDown(container.dispose);
+    final pickups = container.listen(pickupsControllerProvider, (_, __) {});
+    addTearDown(pickups.close);
+    await container.read(pickupsControllerProvider.future);
+    container.listen(
+      bookingActionControllerProvider('b1'),
+      (_, __) {},
+    );
+
+    final ok = await container
+        .read(bookingActionControllerProvider('b1').notifier)
+        .confirm();
+    await container.read(pickupsControllerProvider.future);
+
+    expect(ok, isTrue);
+    expect(
+      repository.calls.where((call) => call == 'fetchMyBookings').length,
+      2,
+    );
+  });
+
+  test('confirm does not create an unmounted pickups list', () async {
+    final repository = FakeCustomerBookingRepository();
+    final container = ProviderContainer(overrides: [
+      customerBookingRepositoryProvider.overrideWithValue(repository),
+    ]);
+    addTearDown(container.dispose);
+    container.listen(
+      bookingActionControllerProvider('b1'),
+      (_, __) {},
+    );
+
+    await container
+        .read(bookingActionControllerProvider('b1').notifier)
+        .confirm();
+
+    expect(container.exists(pickupsControllerProvider), isFalse);
+    expect(
+        repository.calls.where((call) => call == 'fetchMyBookings'), isEmpty);
   });
 }

@@ -13,7 +13,11 @@ import '../../domain/repositories/customer_booking_repository.dart';
 import '../../domain/repositories/profile_repository.dart';
 
 export '../../features/auth/application/auth_controller.dart'
-    show AuthController, authControllerProvider, currentProfileProvider;
+    show
+        AuthController,
+        authActionProvider,
+        authControllerProvider,
+        currentProfileProvider;
 
 /// The single Supabase client. Only repositories and auth need this directly.
 final supabaseClientProvider =

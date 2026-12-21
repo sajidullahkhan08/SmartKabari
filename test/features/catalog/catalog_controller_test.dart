@@ -21,6 +21,8 @@ ProviderContainer _container(FakeCatalogRepository repository) {
     overrides: [catalogRepositoryProvider.overrideWithValue(repository)],
   );
   addTearDown(container.dispose);
+  final subscription = container.listen(catalogControllerProvider, (_, __) {});
+  addTearDown(subscription.close);
   return container;
 }
 

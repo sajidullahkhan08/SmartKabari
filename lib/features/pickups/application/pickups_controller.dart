@@ -5,11 +5,11 @@ import '../../../domain/models/booking.dart';
 
 /// Feature-local pickup history state. Not registered in `core/di/providers.dart`.
 final pickupsControllerProvider =
-    AsyncNotifierProvider<PickupsController, List<Booking>>(
+    AsyncNotifierProvider.autoDispose<PickupsController, List<Booking>>(
   PickupsController.new,
 );
 
-class PickupsController extends AsyncNotifier<List<Booking>> {
+class PickupsController extends AutoDisposeAsyncNotifier<List<Booking>> {
   @override
   Future<List<Booking>> build() =>
       ref.watch(customerBookingRepositoryProvider).fetchMyBookings();

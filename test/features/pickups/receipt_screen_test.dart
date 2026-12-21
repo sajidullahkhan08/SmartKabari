@@ -37,6 +37,20 @@ Booking _booking() => Booking(
       ],
     );
 
+class _NoReceiptRepository extends FakeCustomerBookingRepository {
+  _NoReceiptRepository({super.bookings});
+
+  @override
+  Future<Receipt> fetchReceipt(String id) async {
+    calls.add('fetchReceipt:$id');
+    throw const AppFailure(
+      code: 'JSON',
+      message: 'Something went wrong.',
+      isRetryable: false,
+    );
+  }
+}
+
 final _receipt = Receipt(
   receiptNo: 'RCPT-261211-0001',
   bookingId: 'b1',
@@ -118,6 +132,17 @@ void main() {
     expect(find.byType(ReceiptCard), findsNothing);
     expect(
         repository.calls, containsAll(['fetchBooking:b1', 'fetchReceipt:b1']));
+  });
+
+  testWidgets(
+      'missing receipt maps a no-row Postgrest error to the empty state',
+      (tester) async {
+    final repository = _NoReceiptRepository(bookings: [_booking()]);
+    await tester.pumpWidget(_app(repository));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Receipt not available yet'), findsOneWidget);
+    expect(find.byType(ReceiptCard), findsNothing);
   });
 
   testWidgets('error state retries and renders the receipt', (tester) async {

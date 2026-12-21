@@ -7,6 +7,8 @@ import '../../../domain/enums.dart';
 import '../../../domain/inputs/booking_item_input.dart';
 import '../../../domain/inputs/create_booking_input.dart';
 import '../../../domain/models/material.dart';
+import '../../home/application/home_controller.dart';
+import '../../pickups/application/pickups_controller.dart';
 
 enum RequestField { address, area, date, slot, items }
 
@@ -300,6 +302,12 @@ class RequestFormController extends AutoDisposeFamilyNotifier<RequestFormState,
                   items: List.unmodifiable(form.items),
                 ),
               );
+      if (ref.exists(pickupsControllerProvider)) {
+        ref.invalidate(pickupsControllerProvider);
+      }
+      if (ref.exists(homeBookingsProvider)) {
+        ref.invalidate(homeBookingsProvider);
+      }
       return id;
     } on AppFailure catch (failure) {
       if (failure.code == 'AUTH_REQUIRED') {

@@ -15,7 +15,10 @@ class SmartKabariApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
 
-    if (auth.isLoading) {
+    // Only the initial session/profile load blocks the router. Later loading
+    // states (sign-in, sign-up, profile refresh) must keep the current screen
+    // mounted so form input and mapped error messages survive.
+    if (auth.isLoading && !auth.hasValue && !auth.hasError) {
       return MaterialApp(
         title: 'SmartKabari',
         debugShowCheckedModeBanner: false,
@@ -26,7 +29,7 @@ class SmartKabariApp extends ConsumerWidget {
       );
     }
 
-    if (auth.hasError) {
+    if (auth.hasError && !auth.hasValue) {
       final error = auth.error;
       final failure = error is AppFailure
           ? error

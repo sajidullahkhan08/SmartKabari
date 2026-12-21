@@ -54,7 +54,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loading = ref.watch(authControllerProvider).isLoading;
+    final loading = ref.watch(authActionProvider);
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
 

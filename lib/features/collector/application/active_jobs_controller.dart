@@ -6,7 +6,7 @@ import '../../../domain/models/booking.dart';
 import '../../../domain/repositories/collector_repository.dart';
 
 final activeJobsControllerProvider =
-    AsyncNotifierProvider<ActiveJobsController, List<Booking>>(
+    AsyncNotifierProvider.autoDispose<ActiveJobsController, List<Booking>>(
         ActiveJobsController.new);
 
 /// Statuses shown on the active list. `completed` and `cancelled` are history
@@ -19,7 +19,7 @@ const activeJobStatuses = {
 
 /// The signed-in collector's own pickups that still need work or a customer
 /// confirmation. RLS returns only bookings assigned to this collector.
-class ActiveJobsController extends AsyncNotifier<List<Booking>> {
+class ActiveJobsController extends AutoDisposeAsyncNotifier<List<Booking>> {
   @override
   Future<List<Booking>> build() =>
       _load(ref.watch(collectorRepositoryProvider));

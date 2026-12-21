@@ -57,7 +57,10 @@ void main() {
       ));
       expect(fetch.code, 'NETWORK');
       expect(fetch.isRetryable, isTrue);
-      expect(fetch.message, 'Check your connection and try again.');
+      expect(
+        fetch.message,
+        "Can't reach SmartKabari. Check your internet and retry.",
+      );
     });
 
     test('falls back to a safe unknown failure', () {

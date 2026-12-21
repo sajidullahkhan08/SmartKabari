@@ -1,46 +1,81 @@
 # SmartKabari
 
-SmartKabari is an Android Flutter app for transparent scrap pickups: reference
-prices, real weighed records, and a cash receipt. This repository is the shared
-foundation built by Sajid for the FOC/BSCS/F23-B semester project.
+SmartKabari is an Android Flutter app for transparent scrap pickups: published
+reference prices, real weighed records, server-calculated totals, and a numbered
+cash receipt. This repository contains the completed `v1.0.0` implementation of
+the FOC/BSCS/F23-B semester project.
 
 - **Stack:** Flutter, Riverpod, go_router, Supabase (Postgres, Auth, Realtime).
 - **Package:** `smartkabari`
 - **Android application id:** `com.smartkabari.mobile`
-- **Minimum Android SDK:** 24 (release APK builds against SDK 36)
+- **Version:** `1.0.0+1` (versionName `1.0.0`, versionCode `1`)
+- **Minimum Android SDK:** 24 (release APK targets SDK 36)
 
 ## Screenshots
 
-| Login | Customer home (light) | Customer home (dark) |
-|---|---|---|
-| ![Login](docs/screenshots/01-login.png) | ![Home light](docs/screenshots/02-home-light.png) | ![Home dark](docs/screenshots/03-home-dark.png) |
+Screenshots were captured from the installed release APK on an API 34 emulator
+against the live Supabase project. All light/dark and state captures are in
+[`docs/screenshots/`](docs/screenshots/).
 
-All three were captured from the installed release APK on an API 34 emulator,
-signed in against the live Supabase project.
+| Screen | Light | Dark |
+|---|---|---|
+| Login | [01-login.png](docs/screenshots/01-login.png) | [01-login-dark.png](docs/screenshots/01-login-dark.png) |
+| Customer home | [02-home-light.png](docs/screenshots/02-home-light.png) | [03-home-dark.png](docs/screenshots/03-home-dark.png) |
+| Catalogue | [04-catalog-light.png](docs/screenshots/04-catalog-light.png) | [04-catalog-dark.png](docs/screenshots/04-catalog-dark.png) |
+| Material detail | [05-material-detail-light.png](docs/screenshots/05-material-detail-light.png) | [05-material-detail-dark.png](docs/screenshots/05-material-detail-dark.png) |
+| Estimate | [06-estimate-light.png](docs/screenshots/06-estimate-light.png) | [06-estimate-dark.png](docs/screenshots/06-estimate-dark.png) |
+| Request pickup | [08-request-light.png](docs/screenshots/08-request-light.png) | [08-request-dark.png](docs/screenshots/08-request-dark.png) |
+| Pickups | [10-pickups-light.png](docs/screenshots/10-pickups-light.png) | [10-pickups-dark.png](docs/screenshots/10-pickups-dark.png) |
+| Booking detail | [11-booking-detail-light.png](docs/screenshots/11-booking-detail-light.png) | [11-booking-detail-dark.png](docs/screenshots/11-booking-detail-dark.png) |
+| Customer profile | [12-profile-light.png](docs/screenshots/12-profile-light.png) | [12-profile-dark.png](docs/screenshots/12-profile-dark.png) |
+| Collector open jobs | [13-collector-jobs-light.png](docs/screenshots/13-collector-jobs-light.png) | [13-collector-jobs-dark.png](docs/screenshots/13-collector-jobs-dark.png) |
+| Collector job detail | [14-job-detail-light.png](docs/screenshots/14-job-detail-light.png) | [14-job-detail-dark.png](docs/screenshots/14-job-detail-dark.png) |
+| Weigh accepted | [15-weigh-accepted-light.png](docs/screenshots/15-weigh-accepted-light.png) | [15-weigh-accepted-dark.png](docs/screenshots/15-weigh-accepted-dark.png) |
+| Weigh input | [16-weigh-input-light.png](docs/screenshots/16-weigh-input-light.png) | [16-weigh-input-dark.png](docs/screenshots/16-weigh-input-dark.png) |
+| Weigh recorded | [19-weighed-light.png](docs/screenshots/19-weighed-light.png) | [19-weighed-dark.png](docs/screenshots/19-weighed-dark.png) |
+| Collector active jobs | [18-active-jobs-light.png](docs/screenshots/18-active-jobs-light.png) | [18-active-jobs-dark.png](docs/screenshots/18-active-jobs-dark.png) |
+| Earnings | [20-earnings-light.png](docs/screenshots/20-earnings-light.png) | [20-earnings-dark.png](docs/screenshots/20-earnings-dark.png) |
+| Receipt | [22-receipt-light.png](docs/screenshots/22-receipt-light.png) | [22-receipt-dark.png](docs/screenshots/22-receipt-dark.png) |
+
+Additional evidence screenshots:
+
+- 200% text scale: [request top](docs/screenshots/08-request-200-light.png),
+  [request CTA](docs/screenshots/08-request-200-bottom-light.png),
+  [weigh top](docs/screenshots/17-weigh-200-light.png),
+  [weigh CTA](docs/screenshots/17-weigh-200-cta-light.png),
+  [weigh dark](docs/screenshots/17-weigh-200-dark.png).
+- Mapped login error (`invalid_credentials`):
+  [24-login-error-light.png](docs/screenshots/24-login-error-light.png).
+- TalkBack focus pass on home, booking detail, collector jobs, and weigh:
+  [25-talkback-home-focus2.png](docs/screenshots/25-talkback-home-focus2.png),
+  [25-talkback-detail-focus1.png](docs/screenshots/25-talkback-detail-focus1.png),
+  [25-talkback-detail-focus2.png](docs/screenshots/25-talkback-detail-focus2.png),
+  [26-talkback-jobs-focus.png](docs/screenshots/26-talkback-jobs-focus.png),
+  [27-talkback-weigh-focus.png](docs/screenshots/27-talkback-weigh-focus.png).
 
 ## What is implemented
 
-Part A (foundation and control) is implemented:
+The complete two-role pickup loop is implemented and live-verified:
 
-- Kraft Ledger design system: light/dark tokens, type scale, themed widgets,
-  procedural paper grain, and a debug-only gallery at `/dev/gallery`.
-- Pure domain models, repository interfaces, Supabase repositories, error
-  mapping, and deterministic test fakes.
-- Supabase migrations `0001`–`0011`: profiles, materials/prices, bookings,
-  transactions, RPCs, RLS, grants, realtime, hardening, catalogue alignment, and
-  the `list_open_jobs` fix, plus an idempotent `seed.sql` and
-  `supabase/tests/security_audit.sql`.
-- Email/password auth, collector approval gate, role-aware route redirects,
-  customer/collector shells, and placeholder routes for B/C screens.
-- Customer home with reference rates, active pickup, pull-to-refresh, and
-  non-blocking price errors.
-- Booking detail with live table stream, timeline, item ledger, server totals,
-  counterpart contact after assignment, cancel, confirm, and receipt entry.
-- Unit/widget tests for money, weight, pricing, status mapping, validators,
-  routing, auth errors/controller, home, and booking actions.
-
-Catalogue, material detail, estimate, request, pickups list, receipt, profile,
-and collector feature screens are intentionally placeholders owned by B and C.
+- **Auth and routing:** email/password sign-in and sign-up, pending collector
+  approval gate, suspended state, role-aware `go_router` redirects, flattened
+  customer/collector tab shells, and `state.extra` handoff from catalogue to
+  estimate/request.
+- **Customer:** home with live reference rates and active pickup stream,
+  catalogue search/filter, material detail, estimate, request pickup with
+  validation and prefilled items, pickups history, booking detail with live
+  realtime status updates, cancel, confirm, and receipt.
+- **Collector:** open jobs with area filters and no customer PII before accept,
+  job detail with atomic accept, active jobs, start trip, weigh form prefilled
+  from estimates, server-returned final total, earnings, and profile.
+- **Shared:** profile edit, cancellation, role shells, error mapping to the
+  master §4.4 messages, loading/empty/error states, and post-action cache
+  invalidation with `.autoDispose` feature controllers.
+- **Design and accessibility:** Kraft Ledger light/dark tokens, paper grain,
+  weigh-slip cards, stamp chips, 48 dp targets, visible labels, semantics
+  labels for fields/dropdowns, 200% text-scale checks, and TalkBack focus pass.
+- **Server-authoritative money:** all writes go through `SECURITY DEFINER` RPCs;
+  the client never computes stored totals or writes business tables directly.
 
 ## Repository layout
 
@@ -48,8 +83,9 @@ and collector feature screens are intentionally placeholders owned by B and C.
 lib/core/            theme, widgets, router, errors, formatting, DI, config
 lib/domain/          enums, models, inputs, repository contracts
 lib/data/supabase/   the only Supabase-aware implementations
-lib/features/        A-owned screens plus B/C placeholder screens
-supabase/            migrations, seed, and security audit
+lib/features/        auth, home, catalog, estimate, request, pickups,
+                     booking, collector, profile, shell, gallery
+supabase/            migrations 0001-0011, seed, and security audit
 test/                unit tests, widget tests, and hand-written fakes
 docs/                master spec, Part A/B/C work packages, screenshots
 ```
@@ -85,7 +121,8 @@ where id = '<collector-uuid>' and role = 'collector';
 ## Live demo project
 
 The Supabase project is deployed and migrated through `0011`; the seed produced
-8 active materials, all with current prices (hard plastic 3500, glass 200,
+8 active materials, all with current prices (newspaper 3000, cardboard 2200,
+PET 6000, hard plastic 3500, aluminium 32000, iron/steel 9000, glass 200,
 e-waste 15000 paisa/kg).
 
 Demo accounts exist in the live project (emails only; passwords are never
@@ -110,8 +147,8 @@ flutter analyze
 flutter test
 ```
 
-Current result: formatting clean, `flutter analyze` reports no issues, and
-**54 tests pass**.
+Current verified result (2026-12-21): formatting clean, `flutter analyze`
+reports no issues, and **142 tests pass**.
 
 The live database security audit (`supabase/tests/security_audit.sql`) passes
 all seven checks:
@@ -124,13 +161,40 @@ all seven checks:
 6. The seed reports 8 active and 8 priced materials.
 7. Every price is inside the allowed range.
 
-The cross-user API matrix was exercised against the live project: customer,
-other-customer, and collector profiles; catalogue rates; cross-user booking
-visibility; booking creation; duplicate accept (`BOOKING_ALREADY_TAKEN`);
-start; wrong item sets; weighing 58,200 paisa; exactly one confirm/transaction;
-direct table `PATCH` denied; anonymous access denied; counterpart contact only
-after assignment; and cancellation. A `list_open_jobs` ambiguity found during
-that run is fixed forward in `0011_fix_list_open_jobs.sql` and re-tested.
+Live API evidence collected against the deployed project:
+
+- **End-to-end matrix:** 51/51 checks passed, covering demo sign-in and roles,
+  catalogue/prices, profile updates and phone validation, booking creation,
+  cross-user booking/transaction isolation, open-job PII-free projection,
+  atomic accept and duplicate accept (`BOOKING_ALREADY_TAKEN`), start, wrong
+  item set/negative/over-max weights (`INVALID_QUANTITY`), duplicate
+  start/submit/confirm/cancel (`INVALID_STATE`), server total `4920`, exactly
+  one transaction, receipt embedding, earnings, cancellation, and denied direct
+  table writes.
+- **Race test:** two collectors accepting one booking produced HTTP 204 for the
+  winner and HTTP 400 `BOOKING_ALREADY_TAKEN` for the loser, with exactly one
+  stored collector.
+- **§4.4 error mapping:** every master §4.4 code maps to its specified message
+  in unit tests, including structured PostgREST `23505` and `PGRST301` codes,
+  network/timeout, unknown, auth `invalid_credentials`, and
+  `user_already_exists`. The wrong-password login path was also exercised on
+  the release APK and showed "Email or password is incorrect." without
+  replacing the form.
+
+A7 integration pass on the installed release APK (API 34 emulator):
+
+- Light/dark screenshots for every screen and key state.
+- Live two-role loop through the UI: customer request, collector accept/start/
+  weigh (newspaper 1.0 kg, cardboard 0 kg → estimate Rs 26, server final total
+  Rs 30), customer confirm, and receipt `SKR-261221-0005`; the database stored
+  `final_total_paisa = 3000` and one transaction.
+- Realtime check: with customer booking detail open, the booking was accepted
+  through the live API and the UI flipped to `ACCEPTED` without manual refresh.
+- 200% text scale checks on request and weigh: primary CTAs stayed reachable.
+- TalkBack pass on home, booking detail, collector jobs, and weigh; shared
+  field/dropdown semantics are also covered by widget tests.
+- Probe bookings/transactions were removed after verification, restoring the
+  demo database baseline (3 bookings, 2 transactions).
 
 ## Release build
 
@@ -142,42 +206,46 @@ flutter test
 flutter build apk --release --dart-define-from-file=config/dev.json
 ```
 
-Verified release artifact (2026-12-10):
+Verified release artifact (2026-12-21):
 
 - Path: `build/app/outputs/flutter-apk/app-release.apk`
-- Size: 54,334,527 bytes (51.8 MB)
-- Package: `com.smartkabari.mobile`, versionCode 1, versionName 0.1.0
-- minSdk 24, targetSdk 36, launchable activity
+- Size: 55,777,067 bytes (53.2 MB)
+- SHA-256: `CDD87777ECE4247A41803447F695AEB8AE131D266D59FF0240F7C6C0AD95083B`
+- Package: `com.smartkabari.mobile`, versionCode `1`, versionName `1.0.0`
+- minSdk `24`, targetSdk `36`, launchable activity
   `com.smartkabari.smartkabari.MainActivity`
 - Manifest permission: `android.permission.INTERNET`
-- Installed with `adb install -r` on an API 34 x86_64 emulator; the app launched,
-  signed in as the demo customer, and rendered live rates and the home shell in
-  both light and dark themes with no fatal logs.
+- Installed with `adb install -r` on an API 34 x86_64 emulator and verified
+  against the live Supabase project.
 - The debug-only `/dev/gallery` route is guarded by `kDebugMode`, so it is not
   reachable in this release build.
+- Release tag: `v1.0.0`; APK attached to the GitHub release.
 
-## Known limitations
+## Known limitations and deviations
 
-- B and C feature screens are placeholders, so the full two-role loop and the
-  A7 integration pass (merge B1/C1/B2/C2/C3, realtime cross-emulator check,
-  full failure-code sweep) cannot complete until their branches exist and
-  merge. The `v1.0.0` tag and GitHub APK attachment wait for that pass.
-- `phosphor_flutter` 2.1.0 no longer compiles on Flutter 3.50 because
-  `IconData` is final. The UI uses Material vector icons with the same semantic
+- **Icons:** `phosphor_flutter` 2.1.0 no longer compiles on Flutter 3.50 because
+  `IconData` is final. The UI uses Material vector icons with matching semantic
   names; this is a recorded deviation from master §8.3.
-- `supabase/seed.sql` follows Part A Step 7 exactly: newspaper 3000, cardboard
-  2200, PET 6000, hard plastic 3500, aluminium 32000, iron/steel 9000, glass
-  200, e-waste 15000 paisa/kg. Master §6.12 lists different glass/hard-plastic
-  prices and copper instead of e-waste; Part A's owner checklist is treated as
-  authoritative for the seed.
-- Email confirmation is on in the live project, contrary to master §12.1. The
-  app handles this honestly, but a dashboard change is needed for open sign-up.
+- **Seed prices:** `supabase/seed.sql` follows Part A Step 7 exactly
+  (glass 200, hard plastic 3500, e-waste 15000 paisa/kg). Master §6.12 lists
+  different glass/hard-plastic prices and copper instead of e-waste; Part A's
+  owner checklist is treated as authoritative for the seed.
+- **Email confirmation:** enabled on the live project, contrary to master
+  §12.1. The app handles this honestly with a confirmation message, but open
+  sign-up requires a dashboard change.
+- **Collector approval:** collectors are approved manually in SQL by the project
+  operator; there is no in-app admin role or admin UI by design.
+- **Offline writes:** writes are never queued offline; the app shows the mapped
+  retryable error and keeps loaded read data visible, per master §8.9.
+- **Scope:** CO₂/impact screens, maps, SMS/email providers, and paid services
+  are out of scope for v1.
 
 ## Team and course
 
 - Sajidullah Khan (4995-FOC/BSCS/F23-B) - foundation, database, auth, routing,
   booking detail/confirm, integration, release.
-- Nouman - customer catalogue, estimate, request, pickups, receipt, profile.
-- Hasnain - collector jobs, accept/start, weigh, earnings, profile.
+- Muhammad Nouman Rana (4968) - customer catalogue, estimate, request, pickups,
+  receipt, profile.
+- Hasnain Ahmed (4980) - collector jobs, accept/start, weigh, earnings, profile.
 
 Course: BS Computer Science, FOC/BSCS/F23-B, 7th Semester.

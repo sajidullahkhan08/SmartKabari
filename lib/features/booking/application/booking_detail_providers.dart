@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../domain/models/booking.dart';
+import '../../home/application/home_controller.dart';
+import '../../pickups/application/pickups_controller.dart';
 
 final bookingDetailProvider =
     StreamProvider.autoDispose.family<Booking, String>((ref, id) {
@@ -22,6 +24,12 @@ class BookingActionController
     try {
       await action();
       ref.invalidate(bookingDetailProvider(arg));
+      if (ref.exists(pickupsControllerProvider)) {
+        ref.invalidate(pickupsControllerProvider);
+      }
+      if (ref.exists(homeBookingsProvider)) {
+        ref.invalidate(homeBookingsProvider);
+      }
       state = const AsyncData(null);
       return true;
     } catch (error, stack) {

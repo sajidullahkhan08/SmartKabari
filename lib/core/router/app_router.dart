@@ -23,6 +23,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/request/presentation/request_screen.dart';
 import '../../features/shell/presentation/collector_shell.dart';
 import '../../features/shell/presentation/customer_shell.dart';
+import '../../domain/inputs/booking_item_input.dart';
 import '../di/providers.dart';
 import '../error/app_failure.dart';
 import '../widgets/widgets.dart';
@@ -72,12 +73,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             GoRoute(
                 path: AppRoutes.customerHome,
                 builder: (_, __) => const CustomerHomeScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.catalog,
                 builder: (_, __) => const CatalogScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.pickups,
                 builder: (_, __) => const PickupsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.customerProfile,
                 builder: (_, __) => const ProfileScreen()),
@@ -92,12 +99,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             GoRoute(
                 path: AppRoutes.collectorJobs,
                 builder: (_, __) => const CollectorJobsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.collectorActive,
                 builder: (_, __) => const CollectorActiveJobsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.collectorEarnings,
                 builder: (_, __) => const CollectorEarningsScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
                 path: AppRoutes.collectorProfile,
                 builder: (_, __) => const ProfileScreen()),
@@ -110,10 +123,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             materialId: state.pathParameters['materialId']!),
       ),
       GoRoute(
-          path: AppRoutes.estimate, builder: (_, __) => const EstimateScreen()),
+        path: AppRoutes.estimate,
+        builder: (_, state) => EstimateScreen(
+          initialItems: _initialItemsFrom(state.extra),
+        ),
+      ),
       GoRoute(
-          path: AppRoutes.request,
-          builder: (_, __) => const RequestPickupScreen()),
+        path: AppRoutes.request,
+        builder: (_, state) => RequestPickupScreen(
+          initialItems: _initialItemsFrom(state.extra),
+        ),
+      ),
       GoRoute(
         path: '${AppRoutes.pickups}/:bookingId',
         builder: (_, state) =>
@@ -141,6 +161,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+List<BookingItemInput>? _initialItemsFrom(Object? extra) =>
+    extra is List<BookingItemInput> ? extra : null;
 
 class RouterRefreshNotifier extends ChangeNotifier {
   void notify() => notifyListeners();

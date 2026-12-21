@@ -4,12 +4,12 @@ import '../../../core/di/providers.dart';
 import '../../../domain/models/collector_earnings.dart';
 
 final earningsControllerProvider =
-    AsyncNotifierProvider<EarningsController, CollectorEarnings>(
+    AsyncNotifierProvider.autoDispose<EarningsController, CollectorEarnings>(
         EarningsController.new);
 
 /// Server-recorded transactions for the signed-in collector. Nothing is
 /// computed here; the total comes from the repository.
-class EarningsController extends AsyncNotifier<CollectorEarnings> {
+class EarningsController extends AutoDisposeAsyncNotifier<CollectorEarnings> {
   @override
   Future<CollectorEarnings> build() =>
       ref.watch(collectorRepositoryProvider).fetchMyEarnings();

@@ -393,20 +393,23 @@ class AppTextField extends StatelessWidget {
           style: AppTypography.label.copyWith(color: colors.inkSoft),
         ),
         const SizedBox(height: AppTokens.space4),
-        TextField(
-          controller: controller,
-          enabled: enabled,
-          obscureText: obscureText,
-          onChanged: onChanged,
-          keyboardType: keyboardType,
-          maxLength: maxLength,
-          maxLines: maxLines,
-          textInputAction: textInputAction,
-          autofillHints: autofillHints,
-          style: AppTypography.body.copyWith(color: colors.ink),
-          decoration: InputDecoration(
-            counterText: '',
-            suffixIcon: suffix,
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            enabled: enabled,
+            obscureText: obscureText,
+            onChanged: onChanged,
+            keyboardType: keyboardType,
+            maxLength: maxLength,
+            maxLines: maxLines,
+            textInputAction: textInputAction,
+            autofillHints: autofillHints,
+            style: AppTypography.body.copyWith(color: colors.ink),
+            decoration: InputDecoration(
+              counterText: '',
+              suffixIcon: suffix,
+            ),
           ),
         ),
         if (error != null) ...[
@@ -489,32 +492,35 @@ class _KgFieldState extends State<KgField> {
           style: AppTypography.label.copyWith(color: colors.inkSoft),
         ),
         const SizedBox(height: AppTokens.space4),
-        TextField(
-          controller: _controller,
-          focusNode: _focus,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: AppTypography.money.copyWith(color: colors.ink),
-          onChanged: (value) {
-            final grams = Weight.parseKg(value);
-            if (grams != null &&
-                grams >= widget.minGrams &&
-                grams <= widget.maxGrams) {
-              widget.onChanged(grams);
-            }
-          },
-          decoration: InputDecoration(
-            suffixIcon: Padding(
-              padding: const EdgeInsets.only(right: AppTokens.space12),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  'kg',
-                  style: AppTypography.label.copyWith(color: colors.inkMuted),
+        Semantics(
+          label: widget.label,
+          child: TextField(
+            controller: _controller,
+            focusNode: _focus,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: AppTypography.money.copyWith(color: colors.ink),
+            onChanged: (value) {
+              final grams = Weight.parseKg(value);
+              if (grams != null &&
+                  grams >= widget.minGrams &&
+                  grams <= widget.maxGrams) {
+                widget.onChanged(grams);
+              }
+            },
+            decoration: InputDecoration(
+              suffixIcon: Padding(
+                padding: const EdgeInsets.only(right: AppTokens.space12),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    'kg',
+                    style: AppTypography.label.copyWith(color: colors.inkMuted),
+                  ),
                 ),
               ),
+              helperText:
+                  '${(widget.minGrams / 1000).toStringAsFixed(1)}-${(widget.maxGrams / 1000).toStringAsFixed(0)} kg',
             ),
-            helperText:
-                '${(widget.minGrams / 1000).toStringAsFixed(1)}–${(widget.maxGrams / 1000).toStringAsFixed(0)} kg',
           ),
         ),
       ],
@@ -1091,15 +1097,18 @@ class AreaDropdown extends StatelessWidget {
       children: [
         Text(label, style: AppTypography.label.copyWith(color: colors.inkSoft)),
         const SizedBox(height: AppTokens.space4),
-        DropdownButtonFormField<String>(
-          key: ValueKey(value),
-          initialValue: value,
-          items: [
-            for (final area in Areas.all)
-              DropdownMenuItem(value: area, child: Text(area)),
-          ],
-          onChanged: onChanged,
-          style: AppTypography.body.copyWith(color: colors.ink),
+        Semantics(
+          label: label,
+          child: DropdownButtonFormField<String>(
+            key: ValueKey(value),
+            initialValue: value,
+            items: [
+              for (final area in Areas.all)
+                DropdownMenuItem(value: area, child: Text(area)),
+            ],
+            onChanged: onChanged,
+            style: AppTypography.body.copyWith(color: colors.ink),
+          ),
         ),
       ],
     );
