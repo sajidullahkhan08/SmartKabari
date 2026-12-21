@@ -2,7 +2,9 @@ import 'package:flutter/material.dart' hide Material;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
+import '../../../core/formatting/dates.dart';
 import '../../../core/pricing/estimate.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -11,6 +13,8 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/inputs/booking_item_input.dart';
 import '../../../domain/models/material.dart';
+import '../../../domain/models/saved_address.dart';
+import '../../addresses/application/saved_addresses_controller.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../estimate/presentation/widgets/material_picker_sheet.dart';
 import '../application/request_form_controller.dart';
@@ -105,7 +109,9 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     final id = await ref.read(provider.notifier).submit();
     if (!mounted) return;
     if (id != null) {
-      context.pushReplacement(AppRoutes.pickupDetail(id));
+      // Fire and forget; the store already swallows storage failures.
+      ref.read(estimateDraftStoreProvider).clear().catchError((_) {});
+      context.pushReplacement('${AppRoutes.pickupDetail(id)}?created=1');
       return;
     }
     final state = ref.read(provider);
@@ -178,6 +184,13 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
     _submit();
   }
 
+  void _applySavedAddress(SavedAddress saved) {
+    _addressController.text = saved.addressLine;
+    _controller(ref).setAddress(saved.addressLine);
+    _controller(ref).setArea(saved.area);
+    FocusScope.of(context).unfocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = requestFormControllerProvider(_initialItems);
@@ -242,6 +255,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                   ),
                 const SectionHeader(kicker: 'PICKUP', title: 'Pickup'),
                 const SizedBox(height: AppTokens.space12),
+                ..._savedAddressChips(ref),
                 Focus(
                   focusNode: _addressFocus,
                   skipTraversal: true,
@@ -404,6 +418,14 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
                   itemCount: state.items.length,
                   totalGrams: totalGrams,
                   estimatePaisa: estimatePaisa,
+                  area: state.area,
+                  addressLine: state.address.trim().isEmpty
+                      ? null
+                      : state.address.trim(),
+                  pickupLabel: state.date == null || state.slot == null
+                      ? null
+                      : Dates.formatPickup(state.date!, state.slot!),
+                  notes: state.notes.trim().isEmpty ? null : state.notes.trim(),
                 ),
               ],
             ),
@@ -461,6 +483,36 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       return null;
     }
     return failure.isRetryable ? 'Try again' : null;
+  }
+
+  List<Widget> _savedAddressChips(WidgetRef ref) {
+    final saved = ref.watch(savedAddressesProvider).valueOrNull ?? const [];
+    if (saved.isEmpty) return const [];
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return [
+      Text(
+        'Saved addresses',
+        style: AppTypography.label.copyWith(color: colors.inkSoft),
+      ),
+      const SizedBox(height: AppTokens.space8),
+      Wrap(
+        spacing: AppTokens.space8,
+        runSpacing: AppTokens.space8,
+        children: [
+          for (final address in saved)
+            ActionChip(
+              avatar: const Icon(Icons.bookmark_border, size: 18),
+              label: Text(address.label),
+              onPressed: () => _applySavedAddress(address),
+              backgroundColor: colors.paperRaised,
+              side: BorderSide(color: colors.rule),
+              tooltip: 'Use ${address.label}: ${address.addressLine}',
+            ),
+        ],
+      ),
+      const SizedBox(height: AppTokens.space12),
+    ];
   }
 }
 
@@ -580,6 +632,8 @@ class _RequestItemTile extends StatelessWidget {
             label: 'Weight',
             grams: grams,
             onChanged: onGramsChanged,
+            showUnitToggle: true,
+            presetsGrams: const [500, 1000, 5000, 10000],
           ),
           const SizedBox(height: AppTokens.space8),
           if (stacked) ...[

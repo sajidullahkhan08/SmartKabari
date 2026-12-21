@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/validators/validators.dart';
 import '../../../core/widgets/widgets.dart';
+import 'auth_widgets.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -23,6 +24,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _emailError;
   String? _passwordError;
   String? _formError;
+  bool _needsVerification = false;
   bool _obscure = true;
 
   @override
@@ -40,6 +42,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _emailError = emailError;
       _passwordError = passwordError;
       _formError = null;
+      _needsVerification = false;
     });
     if (emailError != null || passwordError != null) return;
 
@@ -48,8 +51,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .signIn(_email.text, _password.text);
 
     if (failure != null && mounted) {
-      setState(() => _formError = failure.message);
+      setState(() {
+        _formError = failure.message;
+        _needsVerification = failure.code == 'email_not_confirmed';
+      });
     }
+  }
+
+  void _verifyEmail() {
+    final email = Uri.encodeQueryComponent(_email.text.trim());
+    context.go('${AppRoutes.verifyEmail}?email=$email');
   }
 
   @override
@@ -92,17 +103,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           if (_formError != null) ...[
             const SizedBox(height: AppTokens.space12),
-            Container(
-              padding: const EdgeInsets.all(AppTokens.space12),
-              decoration: BoxDecoration(
-                color: colors.rustSoft,
-                border: Border(left: BorderSide(color: colors.rust, width: 2)),
-                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-              ),
-              child: Text(
-                _formError!,
-                style: AppTypography.body.copyWith(color: colors.rust),
-              ),
+            AuthErrorBanner(message: _formError!),
+          ],
+          if (_needsVerification) ...[
+            const SizedBox(height: AppTokens.space12),
+            SecondaryButton(
+              label: 'Verify your email',
+              icon: Icons.mark_email_read_outlined,
+              onPressed: loading ? null : _verifyEmail,
             ),
           ],
           const SizedBox(height: 24),
@@ -113,7 +121,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           const SizedBox(height: 8),
           TextButton(
-            onPressed: () => context.go(AppRoutes.signup),
+            onPressed:
+                loading ? null : () => context.go(AppRoutes.forgotPassword),
+            child: const Text('Forgot password?'),
+          ),
+          TextButton(
+            onPressed: loading ? null : () => context.go(AppRoutes.signup),
             child: const Text('Create an account'),
           ),
         ],

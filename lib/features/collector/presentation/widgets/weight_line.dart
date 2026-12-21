@@ -20,15 +20,18 @@ class WeightLine extends StatelessWidget {
     required this.item,
     required int this.grams,
     required ValueChanged<int> this.onChanged,
+    this.onValidityChanged,
   });
 
   const WeightLine.recorded({super.key, required this.item})
       : grams = null,
-        onChanged = null;
+        onChanged = null,
+        onValidityChanged = null;
 
   final BookingItem item;
   final int? grams;
   final ValueChanged<int>? onChanged;
+  final ValueChanged<bool>? onValidityChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +61,13 @@ class WeightLine extends StatelessWidget {
           ),
           const SizedBox(height: AppTokens.space4),
           Text(
-            'Estimated ${Weight.formatGrams(item.estimatedGrams)}',
-            style: AppTypography.caption.copyWith(color: colors.inkMuted),
+            onChanged != null
+                ? 'Estimated ${Weight.formatGrams(item.estimatedGrams)} — '
+                    'adjust to actual weight'
+                : 'Estimated ${Weight.formatGrams(item.estimatedGrams)}',
+            style: AppTypography.caption.copyWith(
+              color: onChanged != null ? colors.ochreInk : colors.inkMuted,
+            ),
           ),
           const SizedBox(height: AppTokens.space8),
           if (onChanged != null)
@@ -68,7 +76,12 @@ class WeightLine extends StatelessWidget {
               grams: grams!,
               minGrams: 0,
               maxGrams: 500000,
+              showUnitToggle: true,
+              presetsGrams: const [0, 500, 1000, 5000, 10000],
+              helper:
+                  'Tap a preset or switch kg/g. Enter 0 if not handed over.',
               onChanged: onChanged,
+              onValidityChanged: onValidityChanged,
             )
           else
             _Recorded(item: item, colors: colors),

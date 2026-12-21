@@ -16,6 +16,8 @@ Material _material(
   String category,
   int pricePaisa, {
   String? slug,
+  String? description,
+  DateTime? updatedAt,
 }) =>
     Material(
       id: id,
@@ -23,8 +25,21 @@ Material _material(
       name: name,
       category: category,
       pricePerKgPaisa: pricePaisa,
-      updatedAt: DateTime(2026, 12, 10),
+      updatedAt: updatedAt ?? DateTime(2026, 12, 10),
+      description: description,
     );
+
+List<String> _rowNames(WidgetTester tester) => tester
+    .widgetList<MaterialRow>(find.byType(MaterialRow))
+    .map((row) => row.material.name)
+    .toList();
+
+Future<void> _chooseSort(WidgetTester tester, String label) async {
+  await tester.tap(find.byType(DropdownButton<CatalogSort>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
 
 final _materials = [
   _material('m1', 'Newspaper', 'paper', 3000, slug: 'newspaper'),
@@ -106,6 +121,86 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MaterialRow), findsNWidgets(8));
+  });
+
+  testWidgets('sort menu offers all four orders and reorders the rows',
+      (tester) async {
+    await tester.pumpWidget(
+      _app(FakeCatalogRepository(materials: _materials)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(_rowNames(tester), [
+      'Newspaper',
+      'Cardboard',
+      'Plastic bottles',
+      'Hard plastic',
+      'Aluminium',
+      'Iron / steel',
+      'Glass bottles',
+      'E-waste',
+    ]);
+
+    await tester.tap(find.byType(DropdownButton<CatalogSort>));
+    await tester.pumpAndSettle();
+    expect(find.text('Listed order'), findsWidgets);
+    expect(find.text('Name (A–Z)'), findsOneWidget);
+    expect(find.text('Price: high to low'), findsOneWidget);
+    expect(find.text('Recently updated'), findsOneWidget);
+
+    await tester.tap(find.text('Name (A–Z)').last);
+    await tester.pumpAndSettle();
+    expect(_rowNames(tester), [
+      'Aluminium',
+      'Cardboard',
+      'E-waste',
+      'Glass bottles',
+      'Hard plastic',
+      'Iron / steel',
+      'Newspaper',
+      'Plastic bottles',
+    ]);
+
+    await _chooseSort(tester, 'Price: high to low');
+    expect(_rowNames(tester), [
+      'Aluminium',
+      'E-waste',
+      'Iron / steel',
+      'Plastic bottles',
+      'Hard plastic',
+      'Newspaper',
+      'Cardboard',
+      'Glass bottles',
+    ]);
+
+    await _chooseSort(tester, 'Listed order');
+    expect(_rowNames(tester).first, 'Newspaper');
+    expect(_rowNames(tester).last, 'E-waste');
+  });
+
+  testWidgets('recently updated sorts by newest price change and shows age',
+      (tester) async {
+    final now = DateTime.now();
+    final materials = [
+      _material('m1', 'Newspaper', 'paper', 3000,
+          updatedAt: now.subtract(const Duration(minutes: 30))),
+      _material('m2', 'Cardboard', 'paper', 2200,
+          updatedAt: now.subtract(const Duration(minutes: 1))),
+      _material('m3', 'Plastic bottles', 'plastic', 6000,
+          updatedAt: now.subtract(const Duration(minutes: 10))),
+    ];
+    await tester.pumpWidget(_app(FakeCatalogRepository(materials: materials)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Price list refreshed'), findsOneWidget);
+    expect(find.textContaining('updated'), findsNWidgets(3));
+
+    await _chooseSort(tester, 'Recently updated');
+    expect(_rowNames(tester), [
+      'Cardboard',
+      'Plastic bottles',
+      'Newspaper',
+    ]);
   });
 
   testWidgets('error state retries and calls the repository twice',

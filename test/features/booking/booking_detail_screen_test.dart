@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,25 @@ import 'package:smartkabari/features/booking/presentation/booking_detail_screen.
 
 import '../../fakes/fake_repositories.dart';
 
-Booking _booking(BookingStatus status) => Booking(
+/// Records clipboard writes through the platform channel.
+List<String> _mockClipboard() {
+  final copied = <String>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'Clipboard.setData') {
+      final arguments = call.arguments as Map;
+      copied.add(arguments['text'] as String);
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return copied;
+}
+
+Booking _booking(BookingStatus status, {int? finalTotalPaisa}) => Booking(
       id: 'b1',
       slipNo: 'SK-261206-0001',
       status: status,
@@ -22,7 +41,8 @@ Booking _booking(BookingStatus status) => Booking(
       pickupDate: DateTime(2026, 12, 6),
       slot: PickupSlot.morning,
       estimatedTotalPaisa: 115800,
-      finalTotalPaisa: status == BookingStatus.completed ? 115800 : null,
+      finalTotalPaisa: finalTotalPaisa ??
+          (status == BookingStatus.completed ? 115800 : null),
       collectorId: status == BookingStatus.requested ? null : 'collector-1',
       collectorName: 'Rashid Ali',
       collectorPhone: '03211234567',
@@ -40,17 +60,29 @@ Booking _booking(BookingStatus status) => Booking(
       ],
     );
 
-Widget _app(FakeCustomerBookingRepository repo) {
+Widget _app(
+  FakeCustomerBookingRepository repo, {
+  String location = '/customer/pickups/b1',
+}) {
   final router = GoRouter(
-    initialLocation: '/customer/pickups/b1',
+    initialLocation: location,
     routes: [
       GoRoute(
         path: '/customer/pickups/:bookingId',
-        builder: (_, __) => const BookingDetailScreen(bookingId: 'b1'),
+        builder: (_, state) => BookingDetailScreen(
+          bookingId: state.pathParameters['bookingId']!,
+        ),
       ),
       GoRoute(
         path: '/customer/pickups/:bookingId/receipt',
         builder: (_, __) => const Scaffold(body: Text('Receipt screen')),
+      ),
+      GoRoute(
+        path: '/support',
+        builder: (_, __) => Scaffold(
+          appBar: AppBar(title: const Text('Support')),
+          body: const Text('Support screen'),
+        ),
       ),
     ],
   );
@@ -154,6 +186,125 @@ void main() {
       findsOneWidget,
     );
     expect(repo.calls, contains('watchBooking:b1'));
+  });
+
+  testWidgets('just-created pickup shows the sent banner and next step',
+      (tester) async {
+    final repo = FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.requested)],
+    );
+    await tester.pumpWidget(
+      _app(repo, location: '/customer/pickups/b1?created=1'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pickup request sent'), findsOneWidget);
+    expect(
+      find.text(
+        'Track your pickup below. We will update this page as the kabariwala '
+        'accepts and weighs your scrap.',
+      ),
+      findsOneWidget,
+    );
+    // Once in the sent banner and once as the status stamp.
+    expect(find.text('Looking for a kabariwala'), findsNWidgets(2));
+    expect(
+      find.text('Waiting for a kabariwala to accept. We will notify you.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('without created=1 the sent banner is hidden', (tester) async {
+    final repo = FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.requested)],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pickup request sent'), findsNothing);
+  });
+
+  testWidgets('copy slip tooltip copies the slip number', (tester) async {
+    final copied = _mockClipboard();
+    final repo = FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.requested)],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Copy slip number'));
+    await tester.pumpAndSettle();
+
+    expect(copied, ['SK-261206-0001']);
+    expect(find.text('Slip number copied.'), findsOneWidget);
+  });
+
+  testWidgets('assigned collector details appear only once assigned',
+      (tester) async {
+    final repo = FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.accepted)],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your kabariwala'), findsOneWidget);
+    expect(find.text('Rashid Ali'), findsOneWidget);
+    expect(find.text('03211234567'), findsOneWidget);
+    expect(find.text('Call'), findsOneWidget);
+    expect(find.text('WhatsApp'), findsOneWidget);
+
+    await tester.pumpWidget(_app(FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.requested)],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Your kabariwala'), findsNothing);
+  });
+
+  testWidgets('report an issue opens support', (tester) async {
+    final repo = FakeCustomerBookingRepository(
+      bookings: [_booking(BookingStatus.accepted)],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Report an issue with this pickup'));
+    await tester.tap(find.text('Report an issue with this pickup'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Support screen'), findsOneWidget);
+  });
+
+  testWidgets('weighed pickup with a final total confirms the cash dialog',
+      (tester) async {
+    final repo = FakeCustomerBookingRepository(
+      bookings: [
+        _booking(BookingStatus.weighed, finalTotalPaisa: 115800),
+      ],
+    );
+    await tester.pumpWidget(_app(repo));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Confirm & record cash payment'));
+    await tester.tap(find.text('Confirm & record cash payment'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm cash payment'), findsOneWidget);
+    expect(
+      find.textContaining('Rs 1,158 in cash from Rashid Ali'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, isNot(contains('confirmBooking:b1')));
+
+    await tester.tap(find.text('Confirm & record cash payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm receipt'));
+    await tester.pumpAndSettle();
+
+    expect(repo.calls.where((c) => c == 'confirmBooking:b1'), hasLength(1));
+    expect(find.text('Pickup confirmed.'), findsOneWidget);
   });
 
   testWidgets('completed pickup offers the receipt', (tester) async {

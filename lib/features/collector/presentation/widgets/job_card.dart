@@ -12,10 +12,16 @@ import '../../../../domain/models/open_job.dart';
 /// A card for one open pickup. It renders only [OpenJob] fields: area, city,
 /// estimate, date/slot and quantity. Never customer identity or address.
 class JobCard extends StatelessWidget {
-  const JobCard({super.key, required this.job, required this.onTap});
+  const JobCard({
+    super.key,
+    required this.job,
+    required this.onTap,
+    this.isNew = false,
+  });
 
   final OpenJob job;
   final VoidCallback onTap;
+  final bool isNew;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +33,8 @@ class JobCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Open pickup in ${job.area}, ${job.city}. $pickup. $quantity. '
+      label:
+          '${isNew ? 'New. ' : ''}Open pickup in ${job.area}, ${job.city}. $pickup. $quantity. '
           'Estimate ${Money.format(job.estimatedTotalPaisa)}.',
       excludeSemantics: true,
       child: Material(
@@ -52,6 +59,29 @@ class JobCard extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (isNew) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppTokens.space8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.ochreSoft,
+                                  borderRadius: BorderRadius.circular(
+                                    AppTokens.radiusSm,
+                                  ),
+                                  border: Border.all(color: colors.ochre),
+                                ),
+                                child: Text(
+                                  'NEW',
+                                  style: AppTypography.label.copyWith(
+                                    color: colors.ochreInk,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppTokens.space8),
+                            ],
                             Expanded(
                               child: Text(
                                 '${job.area} · ${job.city}',

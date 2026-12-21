@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -25,14 +27,23 @@ class CollectorActiveJobsScreen extends ConsumerStatefulWidget {
 class _CollectorActiveJobsScreenState
     extends ConsumerState<CollectorActiveJobsScreen>
     with WidgetsBindingObserver {
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _poll = Timer.periodic(const Duration(seconds: 12), (_) {
+      if (mounted) {
+        unawaited(
+            ref.read(activeJobsControllerProvider.notifier).silentRefresh());
+      }
+    });
   }
 
   @override
   void dispose() {
+    _poll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

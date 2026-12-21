@@ -6,6 +6,7 @@ import '../../../core/error/app_failure.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/inputs/booking_item_input.dart';
 import '../../../domain/models/material.dart';
@@ -20,10 +21,21 @@ class CatalogScreen extends ConsumerStatefulWidget {
   ConsumerState<CatalogScreen> createState() => _CatalogScreenState();
 }
 
+enum CatalogSort {
+  listed('Listed order'),
+  name('Name (A–Z)'),
+  price('Price: high to low'),
+  updated('Recently updated');
+
+  const CatalogSort(this.label);
+  final String label;
+}
+
 class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   final _searchController = TextEditingController();
   String _query = '';
   String? _category;
+  CatalogSort _sort = CatalogSort.listed;
 
   @override
   void dispose() {
@@ -33,7 +45,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
 
   List<Material> _filter(List<Material> materials) {
     final query = _query.trim().toLowerCase();
-    return materials.where((material) {
+    final result = materials.where((material) {
       final matchesCategory = _category == null ||
           material.category.toLowerCase() == _category!.toLowerCase();
       final matchesQuery = query.isEmpty ||
@@ -41,6 +53,19 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           material.slug.toLowerCase().contains(query);
       return matchesCategory && matchesQuery;
     }).toList();
+    switch (_sort) {
+      case CatalogSort.listed:
+        break;
+      case CatalogSort.name:
+        result.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      case CatalogSort.price:
+        result.sort((a, b) => b.pricePerKgPaisa.compareTo(a.pricePerKgPaisa));
+      case CatalogSort.updated:
+        result.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    }
+    return result;
   }
 
   Future<void> _refresh() =>
@@ -88,6 +113,55 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
           CategoryChips(
             selected: _category,
             onSelected: (value) => setState(() => _category = value),
+          ),
+          const SizedBox(height: AppTokens.space8),
+          Wrap(
+            spacing: AppTokens.space12,
+            runSpacing: AppTokens.space4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Sort',
+                    style: AppTypography.caption.copyWith(
+                      color: (Theme.of(context).extension<KraftColors>() ??
+                              KraftColors.light)
+                          .inkSoft,
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  DropdownButton<CatalogSort>(
+                    value: _sort,
+                    isDense: true,
+                    underline: const SizedBox.shrink(),
+                    style: AppTypography.body.copyWith(
+                      color: (Theme.of(context).extension<KraftColors>() ??
+                              KraftColors.light)
+                          .ink,
+                    ),
+                    items: [
+                      for (final sort in CatalogSort.values)
+                        DropdownMenuItem(value: sort, child: Text(sort.label)),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _sort = value);
+                    },
+                  ),
+                ],
+              ),
+              if (materials.valueOrNull case final loaded?
+                  when loaded.isNotEmpty)
+                Text(
+                  'Price list refreshed ${relativePriceAge(loaded.map((m) => m.updatedAt).reduce((a, b) => a.isAfter(b) ? a : b))}',
+                  style: AppTypography.caption.copyWith(
+                    color: (Theme.of(context).extension<KraftColors>() ??
+                            KraftColors.light)
+                        .inkMuted,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: AppTokens.space12),
           Expanded(
@@ -141,19 +215,22 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 }
                 return RefreshIndicator(
                   onRefresh: _refresh,
-                  child: ListView.separated(
+                  child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: AppTokens.space24),
-                    itemCount: shown.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppTokens.space8),
-                    itemBuilder: (context, index) {
-                      final material = shown[index];
-                      return MaterialRow(
-                        material: material,
-                        onTap: () => _openMaterial(material),
-                      );
-                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var index = 0; index < shown.length; index++) ...[
+                          if (index > 0)
+                            const SizedBox(height: AppTokens.space8),
+                          MaterialRow(
+                            material: shown[index],
+                            onTap: () => _openMaterial(shown[index]),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 );
               },

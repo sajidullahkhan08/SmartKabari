@@ -90,32 +90,30 @@ class _EstimateScreenState extends ConsumerState<EstimateScreen> {
                         const SizedBox(height: AppTokens.space8),
                       ],
                     )
-                  : ListView(
+                  : SingleChildScrollView(
                       padding: const EdgeInsets.only(
                         bottom: AppTokens.space16,
                       ),
-                      children: [
-                        for (final line in state.lines)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppTokens.space12,
-                            ),
-                            child: EstimateLineTile(
-                              line: line,
-                              onGramsChanged: (grams) => _notifier.setGrams(
-                                line.material.id,
-                                grams,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final line in state.lines)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppTokens.space12,
                               ),
-                              onRemove: () =>
-                                  _notifier.removeLine(line.material.id),
+                              child: EstimateLineTile(
+                                line: line,
+                                onGramsChanged: (grams) => _notifier.setGrams(
+                                  line.material.id,
+                                  grams,
+                                ),
+                                onRemove: () =>
+                                    _notifier.removeLine(line.material.id),
+                              ),
                             ),
-                          ),
-                        SecondaryButton(
-                          label: 'Add material',
-                          icon: Icons.add,
-                          onPressed: _openPicker,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
             ),
             ConstrainedBox(
@@ -125,6 +123,7 @@ class _EstimateScreenState extends ConsumerState<EstimateScreen> {
               child: SingleChildScrollView(
                 child: _EstimateFooter(
                   state: state,
+                  onAdd: _openPicker,
                   onContinue: state.canContinue
                       ? () => context.push(
                             AppRoutes.request,
@@ -142,10 +141,15 @@ class _EstimateScreenState extends ConsumerState<EstimateScreen> {
 }
 
 class _EstimateFooter extends StatelessWidget {
-  const _EstimateFooter({required this.state, required this.onContinue});
+  const _EstimateFooter({
+    required this.state,
+    required this.onContinue,
+    required this.onAdd,
+  });
 
   final EstimateState state;
   final VoidCallback? onContinue;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -167,9 +171,17 @@ class _EstimateFooter extends StatelessWidget {
         const SizedBox(height: AppTokens.space12),
         const InfoNote(
           text:
-              'Estimate only. Final amount is calculated by the server after weighing.',
+              'Estimate only — the final amount is calculated by the server after weighing and cannot be paid out from this screen.',
         ),
         const SizedBox(height: AppTokens.space12),
+        if (state.lines.isNotEmpty) ...[
+          SecondaryButton(
+            label: 'Add material',
+            icon: Icons.add,
+            onPressed: onAdd,
+          ),
+          const SizedBox(height: AppTokens.space8),
+        ],
         PrimaryButton(
           label: 'Continue to request',
           onPressed: onContinue,

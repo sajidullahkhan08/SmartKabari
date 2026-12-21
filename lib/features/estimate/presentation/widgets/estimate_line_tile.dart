@@ -76,6 +76,10 @@ class EstimateLineTile extends StatelessWidget {
             label: 'Weight',
             grams: line.grams,
             onChanged: onGramsChanged,
+            showUnitToggle: true,
+            presetsGrams: const [500, 1000, 5000, 10000],
+            helper:
+                'Weight is entered now; the final weight is recorded at pickup.',
           ),
           if (!line.isValid) ...[
             const SizedBox(height: AppTokens.space8),

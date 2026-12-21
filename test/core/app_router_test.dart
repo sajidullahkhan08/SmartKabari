@@ -8,6 +8,7 @@ import 'package:smartkabari/core/router/routes.dart';
 import 'package:smartkabari/core/theme/app_theme.dart';
 import 'package:smartkabari/core/widgets/widgets.dart';
 import 'package:smartkabari/domain/enums.dart';
+import 'package:smartkabari/domain/models/app_settings.dart';
 import 'package:smartkabari/domain/models/material.dart';
 import 'package:smartkabari/domain/models/profile.dart';
 import 'package:smartkabari/features/estimate/presentation/widgets/estimate_line_tile.dart';
@@ -55,8 +56,11 @@ final _materials = [
 
 Future<({GoRouter router, ProviderContainer container})> _pumpApp(
   WidgetTester tester, {
-  Profile profile = _customer,
+  Profile? profile = _customer,
+  AppSettings settings = AppSettings.fallback,
+  FakeSettingsRepository? settingsRepo,
   FakeCollectorRepository? collector,
+  FakeAdminRepository? admin,
 }) async {
   await tester.binding.setSurfaceSize(const Size(1080, 2400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -64,15 +68,24 @@ Future<({GoRouter router, ProviderContainer container})> _pumpApp(
   final container = ProviderContainer(
     overrides: [
       authRepositoryProvider
-          .overrideWithValue(FakeAuthRepository(userId: profile.id)),
+          .overrideWithValue(FakeAuthRepository(userId: profile?.id)),
+      adminRepositoryProvider.overrideWithValue(admin ?? FakeAdminRepository()),
       profileRepositoryProvider
-          .overrideWithValue(FakeProfileRepository(profile)),
+          .overrideWithValue(FakeProfileRepository(profile ?? _customer)),
       catalogRepositoryProvider
           .overrideWithValue(FakeCatalogRepository(materials: _materials)),
       customerBookingRepositoryProvider
           .overrideWithValue(FakeCustomerBookingRepository()),
       collectorRepositoryProvider
           .overrideWithValue(collector ?? FakeCollectorRepository()),
+      notificationRepositoryProvider
+          .overrideWithValue(FakeNotificationRepository()),
+      savedAddressRepositoryProvider
+          .overrideWithValue(FakeSavedAddressRepository()),
+      supportRepositoryProvider.overrideWithValue(FakeSupportRepository()),
+      initialSettingsProvider.overrideWithValue(settings),
+      settingsRepositoryProvider
+          .overrideWithValue(settingsRepo ?? FakeSettingsRepository()),
     ],
   );
   addTearDown(container.dispose);
@@ -163,6 +176,130 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Assalam-o-Alaikum, Ayesha'), findsOneWidget);
     expect(app.router.state.matchedLocation, AppRoutes.customerHome);
+  });
+
+  testWidgets('signed-out first run opens the welcome chooser', (tester) async {
+    final app = await _pumpApp(
+      tester,
+      profile: null,
+      settings: const AppSettings(),
+    );
+    expect(app.router.state.matchedLocation, AppRoutes.welcome);
+    expect(find.text('I have scrap to sell'), findsOneWidget);
+
+    await tester.tap(find.text('Continue as customer'));
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.signup);
+    expect(app.router.state.uri.queryParameters['role'], 'customer');
+    expect(find.text('Create an account'), findsOneWidget);
+    expect(
+      app.container.read(settingsControllerProvider).welcomeSeen,
+      isTrue,
+    );
+  });
+
+  testWidgets('signed-out welcome previews the walkthrough before signup',
+      (tester) async {
+    final app = await _pumpApp(
+      tester,
+      profile: null,
+      settings: const AppSettings(),
+    );
+    await tester.tap(find.text('How it works').last);
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.walkthrough);
+    expect(app.router.state.uri.queryParameters['role'], 'collector');
+    expect(find.text('HOW IT WORKS \u00b7 KABARIWALA'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.signup);
+    expect(app.router.state.uri.queryParameters['role'], 'collector');
+  });
+
+  testWidgets('signed-in customer lands on the unseen customer walkthrough',
+      (tester) async {
+    final app = await _pumpApp(
+      tester,
+      settings: const AppSettings(welcomeSeen: true),
+    );
+    expect(app.router.state.matchedLocation, AppRoutes.walkthrough);
+    expect(app.router.state.uri.queryParameters['role'], 'customer');
+    expect(find.text('HOW IT WORKS \u00b7 CUSTOMER'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.customerHome);
+    expect(find.text('Assalam-o-Alaikum, Ayesha'), findsOneWidget);
+    expect(
+      app.container.read(settingsControllerProvider).customerWalkthroughSeen,
+      isTrue,
+    );
+  });
+
+  testWidgets('signed-in collector lands on the unseen collector walkthrough',
+      (tester) async {
+    final app = await _pumpApp(
+      tester,
+      profile: _collector,
+      settings: const AppSettings(welcomeSeen: true),
+    );
+    expect(app.router.state.matchedLocation, AppRoutes.walkthrough);
+    expect(app.router.state.uri.queryParameters['role'], 'collector');
+    expect(find.text('HOW IT WORKS \u00b7 KABARIWALA'), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.collectorJobs);
+    expect(find.text('Open pickups'), findsOneWidget);
+    expect(
+      app.container.read(settingsControllerProvider).collectorWalkthroughSeen,
+      isTrue,
+    );
+  });
+
+  testWidgets('seen walkthrough route redirects to the role home',
+      (tester) async {
+    final app = await _pumpApp(
+      tester,
+      settings: const AppSettings(
+        welcomeSeen: true,
+        customerWalkthroughSeen: true,
+        collectorWalkthroughSeen: true,
+      ),
+    );
+    app.router.go(
+      '${AppRoutes.walkthrough}?role=customer',
+    );
+    await tester.pumpAndSettle();
+
+    expect(app.router.state.matchedLocation, AppRoutes.customerHome);
+    expect(find.text('HOW IT WORKS \u00b7 CUSTOMER'), findsNothing);
+  });
+
+  testWidgets('admin route is hidden from ordinary users', (tester) async {
+    final app = await _pumpApp(tester);
+    app.router.go(AppRoutes.admin);
+    await tester.pumpAndSettle();
+    expect(app.router.state.matchedLocation, AppRoutes.customerHome);
+    expect(find.text('Kabariwala review'), findsNothing);
+  });
+
+  testWidgets('admin route opens for admins', (tester) async {
+    final app = await _pumpApp(
+      tester,
+      profile: _customer,
+      admin: FakeAdminRepository(isAdminValue: true),
+    );
+    app.router.go(AppRoutes.admin);
+    await tester.pumpAndSettle();
+    expect(app.router.state.matchedLocation, AppRoutes.admin);
+    expect(find.text('Kabariwala review'), findsOneWidget);
   });
 
   testWidgets('collector bottom tabs switch branches in place', (

@@ -12,11 +12,19 @@ class SummaryBlock extends StatelessWidget {
     required this.itemCount,
     required this.totalGrams,
     required this.estimatePaisa,
+    this.area,
+    this.addressLine,
+    this.pickupLabel,
+    this.notes,
   });
 
   final int itemCount;
   final int totalGrams;
   final int estimatePaisa;
+  final String? area;
+  final String? addressLine;
+  final String? pickupLabel;
+  final String? notes;
 
   @override
   Widget build(BuildContext context) {
@@ -51,6 +59,21 @@ class SummaryBlock extends StatelessWidget {
               label: 'Total weight',
               value: Weight.formatGrams(totalGrams),
             ),
+          ],
+          if (!stacked) ...[
+            if (pickupLabel != null)
+              LedgerRow(label: 'Pickup', value: pickupLabel!),
+            if (area != null) LedgerRow(label: 'Area', value: area!),
+            if (addressLine != null)
+              LedgerRow(label: 'Address', value: addressLine!),
+            if (notes != null) LedgerRow(label: 'Notes', value: notes!),
+          ] else ...[
+            if (pickupLabel != null)
+              _SummaryLine(label: 'Pickup', value: pickupLabel!),
+            if (area != null) _SummaryLine(label: 'Area', value: area!),
+            if (addressLine != null)
+              _SummaryLine(label: 'Address', value: addressLine!),
+            if (notes != null) _SummaryLine(label: 'Notes', value: notes!),
           ],
           const SizedBox(height: AppTokens.space12),
           Text(

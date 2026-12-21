@@ -52,6 +52,34 @@ select id, price_per_kg_paisa
 from public.material_current_prices
 where price_per_kg_paisa not between 100 and 100000000;
 
+-- 8. Phase 1-5 enablers: every new RPC is a SECURITY DEFINER function with a
+--    fixed search_path and no anon execute. Expectation: no rows.
+select p.proname
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in (
+    'save_saved_address', 'delete_saved_address',
+    'mark_notification_read', 'mark_all_notifications_read',
+    'create_support_request', 'request_account_deletion',
+    'cancel_account_deletion', 'admin_list_support_requests',
+    'admin_update_support_request', 'notify_booking_events',
+    'notify_account_status'
+  )
+  and (
+    not p.prosecdef
+    or not coalesce(p.proconfig, array[]::text[])
+      @> array['search_path=""']
+    or has_function_privilege('anon', p.oid, 'EXECUTE')
+  )
+order by p.proname;
+
+-- 9. Notifications: owner-only RLS enabled. Expectation: rowsecurity = true.
+select tablename, rowsecurity
+from pg_tables
+where schemaname = 'public'
+  and tablename in ('saved_addresses', 'notifications', 'support_requests');
+
 -- Manual cross-user matrix (master §11.4) still has to run outside SQL:
 --   * customer A select own bookings -> 1 row
 --   * customer B select A's booking -> []

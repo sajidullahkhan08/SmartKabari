@@ -37,7 +37,7 @@ These rules are product requirements, not suggestions. A PR that violates one is
 1. **No secrets in the repository.** Only the Supabase URL and the _publishable_ (formerly "anon") key may reach the client. The `service_role` secret, database password, and any private key must never appear in code, docs, prompts, commits, or screen recordings.
 2. **Money is never calculated by the client for writing.** The app may show a clearly-labelled _estimate_; every stored amount (`estimated_total_paisa`, `line_total_paisa`, `final_total_paisa`, `amount_paisa`) is computed inside Postgres.
 3. **Clients never write business tables directly.** `bookings`, `booking_items`, `transactions` and `profiles` have **no** `INSERT`/`UPDATE`/`DELETE` grants for `anon` or `authenticated`. All writes go through `SECURITY DEFINER` functions that re-check the caller.
-4. **No administrator role exists in the database.** Roles are only `customer` and `collector`. It is therefore impossible for any user to grant themselves admin. The project owner administers through the Supabase SQL editor.
+4. **No administrator role exists on `profiles`.** Roles are only `customer` and `collector`. Administrative access is a separate `public.admin_users` allowlist keyed by `auth.users(id)`, seeded manually via SQL only, with no client write grants or self-promotion path. Admin-only `SECURITY DEFINER` RPCs re-check `public.is_admin()`, block self-actions, require a 3–300 character reason, and append to `public.admin_audit_log`. The in-app Admin Review console is limited to Kabariwala approve/reject/suspend/reactivate; catalogue and prices still use SQL.
 5. **RLS is enabled on every table in `public`.** Default deny. A table without RLS is a release blocker.
 6. **No fake backend success.** No mock repositories at runtime, no fabricated bookings, no "demo mode" that pretends to save. Fakes are allowed **only** inside `test/`.
 7. **No fabricated records or claims.** Seed data is labelled as seed data. If something is not implemented or not verified, say so in the README and the viva.
@@ -128,7 +128,7 @@ The demo also shows a **failed race**: two emulators open the same job; the seco
 
 **Out of scope (v1) — do not build, do not stub, do not promise:**
 
-business/recycler marketplace; proposals and deals; admin console or web dashboard; disputes; online payments; push notifications; live GPS tracking; maps; photos/avatars/document uploads; ratings/reviews; chat; CO₂/impact analytics; Urdu localisation; multi-city; offline write queue; iOS/web/desktop builds; AI features of any kind.
+business/recycler marketplace; proposals and deals; a public web dashboard or general catalogue admin UI (the hidden in-app Admin Review console is limited to Kabariwala approval and audit); disputes; online payments; push notifications; live GPS tracking; maps; photos/avatars/document uploads; ratings/reviews; chat; CO₂/impact analytics; Urdu localisation; multi-city; offline write queue; iOS/web/desktop builds; AI features of any kind.
 
 > Out-of-scope items are documented here so agents do not "helpfully" add them. A PR adding one is rejected.
 
@@ -176,7 +176,7 @@ Six working weeks plus a buffer. If a student cannot finish a module, the module
 
 **Rashid Ali — collector (kabariwala).** 41, independent collector with a Suzuki pickup, I-8. Wants a queue of nearby jobs that are actually ready, with an idea of size before driving. Needs the address only after accepting. Does not want to calculate totals by hand.
 
-**Sajid — operator (not an in-app role).** Manages materials, reference prices and collector approval through the Supabase SQL editor. There is no admin UI in v1.
+**Sajid — operator (not a profile role).** Manages materials, reference prices and the `admin_users` allowlist through the Supabase SQL editor. Kabariwala approval/suspension happens in the hidden in-app Admin Review console backed by admin-only RPCs and an audit log.
 
 ### 3.2 Jobs to be done
 
@@ -284,7 +284,7 @@ Priority: **P0** = required for the demo; **P1** = required for a complete submi
 - Not a real payments product. Cash is recorded, not moved.
 - Not a logistics product. No routing, ETA or live tracking.
 - Not a marketplace for recyclers. No bulk offers in v1.
-- Not an admin product. The operator uses SQL.
+- Not a general admin/product-management console. The hidden in-app Admin Review console only approves/rejects/suspends/reactivates Kabariwalas with a mandatory reason and audit trail; prices and allowlists stay in SQL.
 - Not a multi-tenant SaaS. One city focus for the demo.
 
 ## 4. Software requirements (SRS)
@@ -439,7 +439,7 @@ flowchart TB
 | Postgres functions | Supabase-hosted                        | Money, state machine and authorisation cannot be bypassed                                |
 | RLS                | Supabase-hosted                        | Defence in depth for every read                                                          |
 
-**Explicitly rejected:** Firebase (different course iteration), client-side totals, code generation (`freezed`/`build_runner`) because three parallel agents would fight over generated files, an in-app admin role (privilege escalation risk), Google Maps/live location (privacy + paid key), any AI API (cost + dependency).
+**Explicitly rejected:** Firebase (different course iteration), client-side totals, code generation (`freezed`/`build_runner`) because three parallel agents would fight over generated files, a `profiles`-based admin role (privilege-escalation risk; replaced by a SQL-seeded `admin_users` allowlist with RPC-only writes and an audit log), Google Maps/live location (privacy + paid key), any AI API (cost + dependency).
 
 ### 5.4 Layering rules
 
@@ -614,7 +614,7 @@ Controls:
 | Editing a total in the request              | Totals computed server-side; client values ignored    |
 | Reading someone else's booking              | RLS `customer_id`/`collector_id` = `auth.uid()`       |
 | Browsing customer identities                | Open jobs RPC returns no PII                          |
-| Self-granting admin                         | No admin role exists                                  |
+| Self-granting admin                         | No admin profile role; `admin_users` is SQL-seeded with no client write grant; review RPCs re-check `is_admin()`, block self-action and append to the audit log |
 | Replaying an accept                         | Conditional update + state guard                      |
 | Calling a function directly with forged ids | Function verifies participation and state             |
 | Writing tables directly                     | No insert/update/delete grants                        |
@@ -922,6 +922,11 @@ Only Sajid edits `supabase/migrations/`. Files are applied in filename order and
 | `0006_functions_read_models.sql`     | list_open_jobs, get_open_job, update_my_profile               |
 | `0007_rls_and_grants.sql`            | enable RLS, policies, revoke/grant                            |
 | `0008_realtime.sql`                  | add bookings to `supabase_realtime` publication               |
+| `0009_part_a_hardening.sql`          | fix-forward: open-job detail RPC, state-machine checks, profile policy |
+| `0010_catalogue_alignment.sql`       | align an existing database with the Part A Step 7 catalogue   |
+| `0011_fix_list_open_jobs.sql`        | fix `list_open_jobs` OUT-parameter name collision             |
+| `0012_admin_review_and_verification.sql` | Phase 0: `admin_users`, review metadata, audit log, admin RPCs, profile Realtime |
+| `0013_platform_enablers.sql`         | Phases 1–5: saved addresses, notifications + triggers, support requests, account deletion, notification Realtime |
 | `seed.sql`                           | 8 materials + current prices (no auth users)                  |
 
 ### 6.12 Seed data
@@ -1924,15 +1929,16 @@ Expected: `[]`; only B rows; `permission denied`; `permission denied`.
 ### 12.1 One-time Supabase setup (Sajid)
 
 1. Rotate the database password (§0.2).
-2. Dashboard → **Authentication → Providers → Email**: enabled; **Confirm email: OFF** for the course demo (document the trade-off in the report).
-3. **Authentication → Settings**: minimum password length 8.
+2. Dashboard → **Authentication → Providers → Email**: enabled; keep **Confirm email ON** (see the 2026-12-21 decision log: the app verifies with an in-app 6-digit OTP or the `smartkabari://auth-callback` deep link).
+3. **Authentication → Settings**: minimum password length 8. Add `smartkabari://auth-callback` to Redirect URLs and set the Site URL away from `localhost:3000`. Update the confirmation and recovery email templates to include `{{ .Token }}` so the 6-digit code is delivered (the default link still works through the custom scheme).
 4. Install CLI: `npm i -g supabase` (or `npx supabase`).
 5. In the repo: `supabase init` (once) and `supabase link --project-ref tvyfizasdwfexcgkixpd`.
-6. `supabase db push` — applies `supabase/migrations/*` in order. The CLI prompts for the DB password; never pass it on the command line or commit it.
+6. `supabase db push` — applies `supabase/migrations/*` in order through `0013_platform_enablers.sql`. The CLI prompts for the DB password; never pass it on the command line or commit it.
 7. Apply `supabase/seed.sql` in the SQL editor (or `psql`).
-8. Verify Realtime: Database → Replication → `supabase_realtime` includes `bookings`.
-9. Run `supabase/tests/security_audit.sql`; save the output in the repo's PR/report.
-10. Copy the **publishable** key into `config/dev.json` locally.
+8. Verify Realtime: Database → Replication → `supabase_realtime` includes `bookings`, `profiles` and `notifications`.
+9. Run `supabase/tests/security_audit.sql` (9 checks); save the output in the repo's PR/report.
+10. Copy the **publishable** key into `config/dev.json` locally. Do not enable Phone auth: phone-number OTP is deferred.
+11. Seed the hidden Admin Review allowlist manually in `public.admin_users` for the owner account (no client write path).
 
 **Fallback without Docker:** use the SQL editor and paste each migration in filename order, then `seed.sql`. Do not edit a migration after applying it; add a new one.
 
@@ -2059,7 +2065,7 @@ Never run a "seed" that creates fake auth users or fake bookings for the demo. T
 2. Show the exact SQL that prevents two collectors from accepting one booking.
 3. What does `SECURITY DEFINER` do, and why does every function set `search_path = ''`?
 4. How does RLS stop customer B from reading customer A's booking? Show the policy.
-5. Why is there no admin role, and how do you manage prices without one?
+5. Why is there no admin profile role, and how do you manage prices and approvals without one?
 6. Why store paisa and grams as integers? Show the rounding rule and a test.
 7. What is a price snapshot and what problem does it solve?
 8. What happens if the app loses network during confirm? Is there a partial write?
@@ -2087,6 +2093,12 @@ Never run a "seed" that creates fake auth users or fake bookings for the demo. T
 | 2026-12-10 | Material icons replace `phosphor_flutter` 2.1.0        | Pinned Phosphor no longer compiles on Flutter 3.50 (`IconData` is final) |
 | 2026-12-10 | Seed follows Part A Step 7 prices and e-waste          | Part A owner checklist is authoritative over §6.12 for demo data |
 | 2026-12-10 | Live project keeps email confirmation on for now       | Dashboard access unavailable; the three demo users are pre-confirmed and the app shows the confirmation message |
+| 2026-12-21 | Phase 0: add `admin_users` allowlist + hidden in-app Kabariwala review console with audit log; keep `profiles` free of an admin role | Improves approval UX without creating a client-writable privilege-escalation path; RPC-only writes, mandatory reasons, row locks and audit rows preserve server authority |
+| 2026-12-21 | Keep email confirmation enabled; add in-app 6-digit OTP verification + `smartkabari://auth-callback` deep-link fallback, password reset and pending-screen auto-detect | Removes reliance on the broken `localhost:3000` redirect and gives clear verified/check-inbox UX; Realtime profile updates detect approval without manual refresh |
+| 2026-12-21 | Phases 1–3: add migration `0013_platform_enablers.sql` — saved addresses, in-app notification feed with DB triggers + Realtime, support requests and account-deletion workflow — with owner-only RLS and RPC-only writes | Adds the next most valuable customer/collector flows while keeping the security model unchanged: new tables are SELECT-only for authenticated clients, every write is a `SECURITY DEFINER` RPC with fixed `search_path`, and notifications are generated by triggers so clients cannot forge them |
+| 2026-12-21 | Phase 4: onboarding (welcome + role walkthroughs), local settings (theme + alert preferences), activity center, offline banner/reconnect bus, saved-address reuse, receipt copy/share, collector sort/new badge, earnings summaries, profile links/stats, and accessibility polish (step semantics, live regions, retry only when retryable, 200% text-scale tests) | Makes the app feel complete without changing server authority; device-local settings avoid new backend scope, and the a11y pass fixes real issues found by tests (weigh step labels, non-retryable retry buttons, late-loading profile/auth during navigation) |
+| 2026-12-21 | Phase 5: defer optional extras — weigh proof photos, ratings, phone-number OTP; no push notifications and no Urdu/RTL in v1.1 | Keeps the release focused and truthful: in-app notifications + local alert switches ship now, while features that need paid storage/providers or extra review wait for a later decision |
+| 2026-12-21 | Phase 6: release `v1.1.0+2` after 279 passing tests, clean `flutter analyze`, live audit 9/9, RPC smoke 31/31, E2E 51/51, race test pass, and a debug APK build; Supabase Dashboard email-template/redirect steps remain an operator follow-up | Documents verified evidence and separates what was proven (live API/DB + widget tests) from what still needs an Android device (new-screen screenshots, TalkBack, 200% device pass, signed release APK) |
 
 New decisions are appended here by Sajid with date, decision and reason.
 
@@ -2100,6 +2112,44 @@ New decisions are appended here by Sajid with date, decision and reason.
 - go_router: https://pub.dev/packages/go_router
 - Fraunces, Inter Tight, IBM Plex Mono: Google Fonts (SIL Open Font License)
 - Phosphor Icons: https://phosphoricons.com
+
+### 13.6 Release notes
+
+**v1.1.0+2 (2026-12-21, source-complete; release pass pending an Android device)**
+
+- Auth: email confirmation stays on; 6-digit in-app OTP verification, resend
+  cooldown, `smartkabari://auth-callback` deep-link fallback, recovery OTP and
+  reset-password routing, verified banner, pending approval refresh on
+  pull/resume/Realtime, suspended state with status reason.
+- Hidden Admin Review console (`/admin`) behind the `admin_users` allowlist and
+  server `is_admin()` checks; approve/reject/suspend/reactivate with mandatory
+  reasons, row locks and audit log.
+- Migration `0013`: saved addresses, notification feed + triggers + Realtime,
+  support requests, account-deletion request/cancel, admin support RPCs.
+- Customer: saved-address reuse in request pickup, pickups search, itemized
+  receipt copy/share, material detail next-step guidance and non-retryable
+  error handling.
+- Collector: jobs sort + NEW badge, job detail next-step note, weigh
+  estimated-weight warning and step semantics, earnings summary cards, period
+  filters, slip search, day grouping and receipt links, profile collector
+  summary and deletion badge.
+- Shared: welcome + role walkthroughs, activity center and bell badge, Help &
+  FAQ, legal pages, support form/history, account-deletion request/cancel,
+  theme and alert preference settings (device-local; no push), offline banner
+  with reconnect refresh, profile link tiles.
+- Verification: `flutter analyze` clean; 279 unit/widget tests passing; live
+  security audit 9/9, RPC smoke 31/31, E2E matrix 51/51, race test pass;
+  Android debug APK builds. Pending: Supabase Dashboard email template/redirect
+  settings, signed release APK, and device-level screenshot/TalkBack/200% pass
+  for new screens.
+
+**v1.0.0 (2026-12-21, tagged)**
+
+- Initial release: the complete two-role pickup loop, server-authoritative
+  money (paisa/grams integers, RPC-only writes, RLS + SELECT-only grants),
+  Kraft Ledger design, light/dark/TalkBack/200% checks, release APK attached.
+- Known deviations: Material icons replace `phosphor_flutter`; seed follows
+  Part A Step 7 prices; email confirmation enabled on the live project.
 
 ---
 

@@ -40,11 +40,13 @@ class _CollectorJobDetailScreenState
   }
 
   Future<void> _accept(OpenJob job) async {
+    if (_accepting) return;
     final ok = await showConfirmDialog(
       context,
       title: 'Accept this pickup?',
       message: 'You are committing to collect '
-          '${Weight.formatGrams(job.totalGrams)} in ${job.area}.',
+          '${Weight.formatGrams(job.totalGrams)} in ${job.area}. '
+          'After accepting you can call the customer and see the exact address.',
       confirmLabel: 'Accept',
     );
     if (!ok || !mounted) return;
@@ -177,6 +179,12 @@ class _JobDetail extends StatelessWidget {
           icon: Icons.lock_outline,
           text: 'Exact address and customer contact are shared after you '
               'accept.',
+        ),
+        const SizedBox(height: AppTokens.space8),
+        InfoNote(
+          icon: Icons.info_outline,
+          text: 'Next: accept, call the customer if needed, start your trip, '
+              'then record the actual weights. Your estimate is ${Money.format(job.estimatedTotalPaisa)}.',
         ),
         if (failure != null) ...[
           const SizedBox(height: AppTokens.space16),

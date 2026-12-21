@@ -37,6 +37,16 @@ class WeighController extends AutoDisposeFamilyAsyncNotifier<Booking?, String> {
     state = await AsyncValue.guard(_find);
   }
 
+  /// Refreshes the booking without clearing the screen (background polling).
+  Future<void> silentRefresh() async {
+    try {
+      final booking = await _find();
+      state = AsyncData(booking);
+    } catch (_) {
+      // Keep the last known state; manual refresh surfaces errors.
+    }
+  }
+
   /// `accepted → in_progress` on the server, then re-reads the booking.
   /// Throws the mapped `AppFailure` on error.
   Future<void> startTrip() async {

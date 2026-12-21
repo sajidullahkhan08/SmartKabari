@@ -74,7 +74,12 @@ class EstimateController extends AutoDisposeFamilyAsyncNotifier<EstimateState,
     final lines = <EstimateLine>[];
     final seen = <String>{};
 
-    for (final item in initialItems ?? const <BookingItemInput>[]) {
+    var source = initialItems;
+    if (source == null || source.isEmpty) {
+      source = ref.read(initialEstimateDraftProvider);
+    }
+
+    for (final item in source ?? const <BookingItemInput>[]) {
       final material = byId[item.materialId];
       if (material == null || !seen.add(material.id)) continue;
       if (lines.length >= EstimateState.maxLines) break;
@@ -89,6 +94,12 @@ class EstimateController extends AutoDisposeFamilyAsyncNotifier<EstimateState,
 
   EstimateState? get _current => state.valueOrNull;
 
+  void _saveDraft(List<EstimateLine> lines) {
+    final items = [for (final line in lines) line.input];
+    // Fire and forget: the store swallows storage failures.
+    ref.read(estimateDraftStoreProvider).save(items).catchError((_) {});
+  }
+
   bool addMaterial(Material material) {
     final current = _current;
     if (current == null) return false;
@@ -96,28 +107,24 @@ class EstimateController extends AutoDisposeFamilyAsyncNotifier<EstimateState,
     if (current.lines.any((line) => line.material.id == material.id)) {
       return false;
     }
-    state = AsyncData(
-      current.copyWith(
-        lines: [
-          ...current.lines,
-          EstimateLine(material: material, grams: 1000),
-        ],
-      ),
-    );
+    final lines = [
+      ...current.lines,
+      EstimateLine(material: material, grams: 1000),
+    ];
+    state = AsyncData(current.copyWith(lines: lines));
+    _saveDraft(lines);
     return true;
   }
 
   void removeLine(String materialId) {
     final current = _current;
     if (current == null) return;
-    state = AsyncData(
-      current.copyWith(
-        lines: [
-          for (final line in current.lines)
-            if (line.material.id != materialId) line,
-        ],
-      ),
-    );
+    final lines = [
+      for (final line in current.lines)
+        if (line.material.id != materialId) line,
+    ];
+    state = AsyncData(current.copyWith(lines: lines));
+    _saveDraft(lines);
   }
 
   void setGrams(String materialId, int grams) {
@@ -129,5 +136,18 @@ class EstimateController extends AutoDisposeFamilyAsyncNotifier<EstimateState,
     final next = [...current.lines];
     next[index] = next[index].copyWith(grams: grams);
     state = AsyncData(current.copyWith(lines: next));
+    _saveDraft(next);
+  }
+
+  Future<void> clearDraft() async {
+    final current = _current;
+    if (current != null) {
+      state = AsyncData(current.copyWith(lines: const []));
+    }
+    try {
+      await ref.read(estimateDraftStoreProvider).clear();
+    } catch (_) {
+      // Best effort only.
+    }
   }
 }

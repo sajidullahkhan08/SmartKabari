@@ -50,6 +50,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
+        adminRepositoryProvider.overrideWithValue(FakeAdminRepository()),
         profileRepositoryProvider.overrideWithValue(profiles),
         catalogRepositoryProvider.overrideWithValue(
           FakeCatalogRepository(

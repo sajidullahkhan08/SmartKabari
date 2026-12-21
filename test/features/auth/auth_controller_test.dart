@@ -84,21 +84,21 @@ void main() {
         const AsyncData<Profile?>(null));
   });
 
-  test('sign-up without a session asks for email confirmation', () async {
+  test('sign-up without a session needs in-app verification', () async {
     final auth = FakeAuthRepository(signUpHasSession: false);
     final container = _container(auth: auth);
     await container.read(authControllerProvider.future);
 
-    final failure =
-        await container.read(authControllerProvider.notifier).signUp(
-              fullName: 'Ayesha Khan',
-              phone: '03001234567',
-              email: 'ayesha@example.com',
-              password: 'secret123',
-              role: UserRole.customer,
-            );
+    final result = await container.read(authControllerProvider.notifier).signUp(
+          fullName: 'Ayesha Khan',
+          phone: '03001234567',
+          email: 'ayesha@example.com',
+          password: 'secret123',
+          role: UserRole.customer,
+        );
 
-    expect(failure?.code, 'EMAIL_CONFIRMATION_REQUIRED');
+    expect(result, isA<SignUpNeedsVerification>());
+    expect((result as SignUpNeedsVerification).email, 'ayesha@example.com');
     expect(container.read(authControllerProvider),
         const AsyncData<Profile?>(null));
   });
@@ -109,20 +109,110 @@ void main() {
     final container = _container(auth: auth, profiles: profiles);
     await container.read(authControllerProvider.future);
 
-    final failure =
-        await container.read(authControllerProvider.notifier).signUp(
-              fullName: 'Rashid Ali',
-              phone: '+923211234567',
-              email: 'rashid@example.com',
-              password: 'secret123',
-              role: UserRole.collector,
-              area: 'G-10',
-            );
+    final result = await container.read(authControllerProvider.notifier).signUp(
+          fullName: 'Rashid Ali',
+          phone: '+923211234567',
+          email: 'rashid@example.com',
+          password: 'secret123',
+          role: UserRole.collector,
+          area: 'G-10',
+        );
     await container.read(authControllerProvider.future);
 
-    expect(failure, isNull);
+    expect(result, isA<SignUpSignedIn>());
     expect(auth.calls, contains('signUp:rashid@example.com'));
     expect(container.read(authControllerProvider).valueOrNull?.id, 'user-1');
+  });
+
+  test('sign-up failure returns the mapped failure', () async {
+    const mapped = AppFailure(
+      code: 'user_already_exists',
+      message: 'An account with this email already exists.',
+      isRetryable: false,
+    );
+    final auth = FakeAuthRepository()..failure = mapped;
+    final container = _container(auth: auth);
+    await container.read(authControllerProvider.future);
+
+    final result = await container.read(authControllerProvider.notifier).signUp(
+          fullName: 'Ayesha Khan',
+          phone: '03001234567',
+          email: 'ayesha@example.com',
+          password: 'secret123',
+          role: UserRole.customer,
+        );
+
+    expect(result, isA<SignUpFailed>());
+    expect((result as SignUpFailed).failure, same(mapped));
+  });
+
+  test('verify OTP success starts a session and returns no failure', () async {
+    final auth = FakeAuthRepository();
+    final container = _container(auth: auth);
+    await container.read(authControllerProvider.future);
+
+    final failure = await container
+        .read(authControllerProvider.notifier)
+        .verifySignupOtp('ayesha@example.com', '123456');
+
+    expect(failure, isNull);
+    expect(auth.calls, contains('verifySignupOtp:ayesha@example.com:123456'));
+    expect(auth.currentUserId, 'user-1');
+  });
+
+  test('resend and password reset forward the trimmed email', () async {
+    final auth = FakeAuthRepository();
+    final container = _container(auth: auth);
+    await container.read(authControllerProvider.future);
+
+    final notifier = container.read(authControllerProvider.notifier);
+    expect(await notifier.resendSignupEmail(' ayesha@example.com '), isNull);
+    expect(await notifier.requestPasswordReset(' ayesha@example.com '), isNull);
+
+    expect(auth.calls, contains('resendSignupEmail:ayesha@example.com'));
+    expect(auth.calls, contains('requestPasswordReset:ayesha@example.com'));
+  });
+
+  test('recovery OTP raises the recovery flag and update clears it', () async {
+    final auth = FakeAuthRepository();
+    final container = _container(auth: auth);
+    await container.read(authControllerProvider.future);
+
+    final notifier = container.read(authControllerProvider.notifier);
+    final failure =
+        await notifier.verifyRecoveryOtp('ayesha@example.com', '654321');
+
+    expect(failure, isNull);
+    expect(container.read(passwordRecoveryActiveProvider), isTrue);
+
+    // The successful verification emits a session, rebuilding the controller.
+    await container.read(authControllerProvider.future);
+    expect(
+      await container
+          .read(authControllerProvider.notifier)
+          .updatePassword('newSecret123'),
+      isNull,
+    );
+    expect(auth.calls, contains('updatePassword'));
+    expect(container.read(passwordRecoveryActiveProvider), isFalse);
+  });
+
+  test('failed recovery OTP does not leave recovery mode active', () async {
+    final auth = FakeAuthRepository()
+      ..failure = const AppFailure(
+        code: 'otp_expired',
+        message: 'That code is incorrect or has expired.',
+        isRetryable: false,
+      );
+    final container = _container(auth: auth);
+    await container.read(authControllerProvider.future);
+
+    final failure = await container
+        .read(authControllerProvider.notifier)
+        .verifyRecoveryOtp('ayesha@example.com', '000000');
+
+    expect(failure?.code, 'otp_expired');
+    expect(container.read(passwordRecoveryActiveProvider), isFalse);
   });
 
   test('sign-out clears the profile and the session', () async {

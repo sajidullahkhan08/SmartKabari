@@ -81,14 +81,15 @@ class SupabaseCollectorRepository implements CollectorRepository {
     try {
       final rows = asMaps(await _client
           .from('transactions')
-          .select('amount_paisa,paid_at,booking:bookings(slip_no)')
+          .select('amount_paisa,paid_at,booking_id,booking:bookings(slip_no)')
           .eq('collector_id', _client.auth.currentUser!.id)
           .order('paid_at', ascending: false));
       final entries = rows
           .map((r) => EarningsEntry(
               slipNo: ((r['booking'] as Map?)?['slip_no'] ?? '') as String,
               amountPaisa: (r['amount_paisa'] as num).toInt(),
-              paidAt: DateTime.parse(r['paid_at'] as String)))
+              paidAt: DateTime.parse(r['paid_at'] as String),
+              bookingId: r['booking_id'] as String?))
           .toList();
       return CollectorEarnings(
           totalPaisa: entries.fold(0, (v, e) => v + e.amountPaisa),

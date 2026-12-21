@@ -427,6 +427,68 @@ void main() {
     expect(find.byType(KgField), findsNothing);
   });
 
+  testWidgets('estimated-weight warning is shown only while weighing',
+      (tester) async {
+    const title = 'Estimated — adjust to actual weight';
+    await tester.pumpWidget(_app(
+        FakeCollectorRepository(jobs: [_booking(BookingStatus.inProgress)])));
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsOneWidget);
+    expect(
+      find.text(
+        'The customer estimate is a guide only. Enter what the scale shows; '
+        'SmartKabari recalculates the final total.',
+      ),
+      findsOneWidget,
+    );
+
+    // Dispose the ProviderScope so the next case builds fresh controller state.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(_app(
+        FakeCollectorRepository(jobs: [_booking(BookingStatus.accepted)])));
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(_app(FakeCollectorRepository(jobs: [_weighed])));
+    await tester.pumpAndSettle();
+    expect(find.text(title), findsNothing);
+  });
+
+  testWidgets('progress semantics announce the current step', (tester) async {
+    final handle = tester.ensureSemantics();
+
+    await tester.pumpWidget(_app(
+        FakeCollectorRepository(jobs: [_booking(BookingStatus.accepted)])));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Step 1 of 3: Trip')),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(_app(
+        FakeCollectorRepository(jobs: [_booking(BookingStatus.inProgress)])));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Step 2 of 3: Weigh')),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(_app(FakeCollectorRepository(jobs: [_weighed])));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Step 3 of 3: Confirm')),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
   for (final booking in [
     _booking(BookingStatus.accepted),
     _booking(BookingStatus.inProgress),

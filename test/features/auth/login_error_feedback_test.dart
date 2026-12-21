@@ -51,4 +51,55 @@ void main() {
     expect(find.text('demo.customer@example.com'), findsOneWidget);
     expect(find.text('WrongPass123'), findsOneWidget);
   });
+
+  testWidgets('unconfirmed email error offers a working verify action',
+      (tester) async {
+    final auth = FakeAuthRepository(userId: null, email: 'new@example.com')
+      ..failure = const AppFailure(
+        code: 'email_not_confirmed',
+        message:
+            "Your email isn't verified yet. Enter the code from your inbox or resend the email.",
+        isRetryable: false,
+      );
+    final container = ProviderContainer(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        adminRepositoryProvider.overrideWithValue(FakeAdminRepository()),
+        profileRepositoryProvider
+            .overrideWithValue(FakeProfileRepository(null)),
+        catalogRepositoryProvider.overrideWithValue(FakeCatalogRepository()),
+        customerBookingRepositoryProvider
+            .overrideWithValue(FakeCustomerBookingRepository()),
+        collectorRepositoryProvider
+            .overrideWithValue(FakeCollectorRepository()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SmartKabariApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'new@example.com');
+    await tester.enterText(fields.at(1), 'Secret123');
+    await tester.tap(find.text('Sign in'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Verify your email'), findsOneWidget);
+    await tester.tap(find.text('Verify your email'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Check your inbox'), findsOneWidget);
+    expect(
+      find.text('We sent a 6-digit verification code to new@example.com.'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 }

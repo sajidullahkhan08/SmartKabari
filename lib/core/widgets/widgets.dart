@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../domain/enums.dart';
@@ -15,8 +16,30 @@ import '../formatting/weight.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
+import 'offline_banner.dart';
 
 enum MoneyStyle { hero, body, mono }
+
+/// Small haptic helpers that no-op when haptics are unavailable (for example
+/// in widget tests or on desktop).
+abstract final class AppHaptics {
+  static void tap() {
+    HapticFeedback.selectionClick();
+  }
+
+  static void success() {
+    HapticFeedback.lightImpact();
+  }
+
+  static void warn() {
+    HapticFeedback.mediumImpact();
+  }
+}
+
+/// Motion duration that collapses to zero when the platform asks for reduced
+/// motion.
+Duration motionDuration(BuildContext context, Duration base) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : base;
 
 KraftColors _colors(BuildContext context) =>
     Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
@@ -55,7 +78,15 @@ class PaperScaffold extends StatelessWidget {
               child: CustomPaint(painter: _GrainPainter(colors.ink)),
             ),
           ),
-          SafeArea(child: Padding(padding: padding, child: child)),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const OfflineBanner(),
+                Expanded(child: Padding(padding: padding, child: child)),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -91,12 +122,14 @@ class SectionHeader extends StatelessWidget {
     required this.title,
     this.actionLabel,
     this.onAction,
+    this.trailing,
   });
 
   final String kicker;
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +159,10 @@ class SectionHeader extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: colors.ink),
             child: Text(actionLabel!),
           ),
+        if (trailing != null) ...[
+          if (actionLabel != null) const SizedBox(width: AppTokens.space4),
+          trailing!,
+        ],
       ],
     );
   }
@@ -246,9 +283,14 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
         onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
         onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-        onTap: enabled ? widget.onPressed : null,
+        onTap: enabled
+            ? () {
+                AppHaptics.tap();
+                widget.onPressed!();
+              }
+            : null,
         child: AnimatedContainer(
-          duration: AppTokens.durationFast,
+          duration: motionDuration(context, AppTokens.durationFast),
           curve: AppTokens.curveEnter,
           width: widget.expand ? double.infinity : null,
           constraints: const BoxConstraints(minHeight: 48),
@@ -438,6 +480,10 @@ class KgField extends StatefulWidget {
     required this.onChanged,
     this.minGrams = 100,
     this.maxGrams = 500000,
+    this.showUnitToggle = false,
+    this.presetsGrams = const [],
+    this.helper,
+    this.onValidityChanged,
   });
 
   final String label;
@@ -446,6 +492,16 @@ class KgField extends StatefulWidget {
   final int minGrams;
   final int maxGrams;
 
+  /// Shows a kg/g switch so small amounts can be typed in grams.
+  final bool showUnitToggle;
+
+  /// Quick-pick weights shown as chips under the field.
+  final List<int> presetsGrams;
+  final String? helper;
+
+  /// Reports whether the current text parses to a valid weight in range.
+  final ValueChanged<bool>? onValidityChanged;
+
   @override
   State<KgField> createState() => _KgFieldState();
 }
@@ -453,6 +509,8 @@ class KgField extends StatefulWidget {
 class _KgFieldState extends State<KgField> {
   late final TextEditingController _controller;
   final _focus = FocusNode();
+  bool _gramsUnit = false;
+  bool _invalidText = false;
 
   @override
   void initState() {
@@ -461,6 +519,7 @@ class _KgFieldState extends State<KgField> {
   }
 
   String _display(int grams) {
+    if (_gramsUnit) return '$grams';
     final value = grams / 1000;
     if (value == value.roundToDouble()) return value.toStringAsFixed(0);
     return value.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
@@ -471,6 +530,7 @@ class _KgFieldState extends State<KgField> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.grams != widget.grams && !_focus.hasFocus) {
       _controller.text = _display(widget.grams);
+      _invalidText = false;
     }
   }
 
@@ -481,15 +541,78 @@ class _KgFieldState extends State<KgField> {
     super.dispose();
   }
 
+  void _setUnit(bool grams) {
+    if (_gramsUnit == grams) return;
+    setState(() {
+      _gramsUnit = grams;
+      _invalidText = false;
+      _controller.text = _display(widget.grams);
+    });
+    widget.onValidityChanged?.call(true);
+  }
+
+  void _onTextChanged(String value) {
+    final parsed =
+        _gramsUnit ? Weight.parseGrams(value) : Weight.parseKg(value);
+    final valid = parsed != null &&
+        parsed >= widget.minGrams &&
+        parsed <= widget.maxGrams;
+    if (valid) {
+      if (_invalidText) setState(() => _invalidText = false);
+      if (parsed != widget.grams) widget.onChanged(parsed);
+    } else if (!_invalidText) {
+      setState(() => _invalidText = true);
+    }
+    widget.onValidityChanged?.call(valid);
+  }
+
+  void _applyPreset(int grams) {
+    AppHaptics.tap();
+    _focus.unfocus();
+    setState(() {
+      _invalidText = false;
+      _controller.text = _display(grams);
+    });
+    widget.onValidityChanged?.call(true);
+    widget.onChanged(grams);
+  }
+
+  String get _rangeLabel {
+    if (_gramsUnit) {
+      return '${widget.minGrams}–${widget.maxGrams} g';
+    }
+    return '${(widget.minGrams / 1000).toStringAsFixed(1)}-${(widget.maxGrams / 1000).toStringAsFixed(0)} kg';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = _colors(context);
+    final unitLabel = _gramsUnit ? 'g' : 'kg';
+    final helper = widget.helper ?? _rangeLabel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: AppTypography.label.copyWith(color: colors.inkSoft),
+        Wrap(
+          spacing: AppTokens.space8,
+          runSpacing: AppTokens.space4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Text(
+              widget.label,
+              style: AppTypography.label.copyWith(color: colors.inkSoft),
+            ),
+            if (widget.showUnitToggle)
+              SegmentedControl<bool>(
+                dense: true,
+                value: _gramsUnit,
+                options: const [
+                  (value: false, label: 'kg'),
+                  (value: true, label: 'g'),
+                ],
+                onChanged: _setUnit,
+              ),
+          ],
         ),
         const SizedBox(height: AppTokens.space4),
         Semantics(
@@ -497,32 +620,44 @@ class _KgFieldState extends State<KgField> {
           child: TextField(
             controller: _controller,
             focusNode: _focus,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: !_gramsUnit,
+            ),
             style: AppTypography.money.copyWith(color: colors.ink),
-            onChanged: (value) {
-              final grams = Weight.parseKg(value);
-              if (grams != null &&
-                  grams >= widget.minGrams &&
-                  grams <= widget.maxGrams) {
-                widget.onChanged(grams);
-              }
-            },
+            onChanged: _onTextChanged,
             decoration: InputDecoration(
               suffixIcon: Padding(
                 padding: const EdgeInsets.only(right: AppTokens.space12),
                 child: Center(
                   widthFactor: 1,
                   child: Text(
-                    'kg',
+                    unitLabel,
                     style: AppTypography.label.copyWith(color: colors.inkMuted),
                   ),
                 ),
               ),
-              helperText:
-                  '${(widget.minGrams / 1000).toStringAsFixed(1)}-${(widget.maxGrams / 1000).toStringAsFixed(0)} kg',
+              helperText: helper,
+              errorText: _invalidText
+                  ? 'Enter a weight between ${_gramsUnit ? '${widget.minGrams} g and ${widget.maxGrams} g' : _rangeLabel}.'
+                  : null,
             ),
           ),
         ),
+        if (widget.presetsGrams.isNotEmpty) ...[
+          const SizedBox(height: AppTokens.space8),
+          Wrap(
+            spacing: AppTokens.space8,
+            runSpacing: AppTokens.space4,
+            children: [
+              for (final grams in widget.presetsGrams)
+                ChoiceChip(
+                  label: Text(Weight.formatGrams(grams)),
+                  selected: widget.grams == grams,
+                  onSelected: (_) => _applyPreset(grams),
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -804,35 +939,49 @@ class LedgerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = _colors(context);
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final labelWidget = Text(
+      label,
+      style: (strong ? AppTypography.bodyStrong : AppTypography.body)
+          .copyWith(color: colors.inkSoft),
+    );
+    final valueWidget = Text(
+      value,
+      textAlign: stacked ? TextAlign.left : TextAlign.right,
+      style: (strong ? AppTypography.money : AppTypography.body).copyWith(
+        color: colors.ink,
+        fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: colors.rule)),
       ),
       padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
-      child: Row(
-        children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: AppTokens.space8),
-          ],
-          Expanded(
-            child: Text(
-              label,
-              style: (strong ? AppTypography.bodyStrong : AppTypography.body)
-                  .copyWith(color: colors.inkSoft),
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(height: AppTokens.space4),
+                ],
+                labelWidget,
+                const SizedBox(height: AppTokens.space4),
+                valueWidget,
+              ],
+            )
+          : Row(
+              children: [
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: AppTokens.space8),
+                ],
+                Expanded(child: labelWidget),
+                const SizedBox(width: AppTokens.space8),
+                Flexible(child: valueWidget),
+              ],
             ),
-          ),
-          const SizedBox(width: AppTokens.space8),
-          Text(
-            value,
-            textAlign: TextAlign.right,
-            style: (strong ? AppTypography.money : AppTypography.body).copyWith(
-              color: colors.ink,
-              fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -951,7 +1100,7 @@ class _TimelineStep extends StatelessWidget {
                   ),
                   if (timestamp != null)
                     Text(
-                      Dates.formatDate(timestamp!),
+                      Dates.formatDateTime(timestamp!),
                       style: AppTypography.caption
                           .copyWith(color: colors.inkMuted),
                     ),
@@ -1022,21 +1171,25 @@ class EmptyState extends StatelessWidget {
 }
 
 class ErrorState extends StatelessWidget {
-  const ErrorState({super.key, required this.failure, required this.onRetry});
+  const ErrorState({super.key, required this.failure, this.onRetry});
 
   final AppFailure failure;
-  final VoidCallback onRetry;
+
+  /// Retry action. Pass `null` when retrying cannot help (for example a
+  /// material that is no longer listed); the action button is then hidden.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
+    final retry = onRetry;
     return Semantics(
       liveRegion: true,
       child: EmptyState(
         icon: Icons.error_outline,
         title: 'Something needs another look',
         message: failure.message,
-        actionLabel: 'Try again',
-        onAction: onRetry,
+        actionLabel: retry == null ? null : 'Try again',
+        onAction: retry,
       ),
     );
   }
@@ -1239,6 +1392,288 @@ class InfoNote extends StatelessWidget {
       ),
     );
   }
+}
+
+enum BannerTone { info, success, warning, error }
+
+/// Shared inline message banner with a live region for screen readers.
+class StatusBanner extends StatelessWidget {
+  const StatusBanner({
+    super.key,
+    required this.message,
+    this.title,
+    this.tone = BannerTone.info,
+    this.actionLabel,
+    this.onAction,
+    this.icon,
+  });
+
+  final String message;
+  final String? title;
+  final BannerTone tone;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors(context);
+    final (accent, soft, defaultIcon) = switch (tone) {
+      BannerTone.info => (colors.teal, colors.tealSoft, Icons.info_outline),
+      BannerTone.success => (
+          colors.moss,
+          colors.mossSoft,
+          Icons.check_circle_outline
+        ),
+      BannerTone.warning => (
+          colors.ochreInk,
+          colors.ochreSoft,
+          Icons.warning_amber_outlined
+        ),
+      BannerTone.error => (colors.rust, colors.rustSoft, Icons.error_outline),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppTokens.space12),
+        decoration: BoxDecoration(
+          color: soft,
+          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+          border: Border(left: BorderSide(color: accent, width: 3)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon ?? defaultIcon, size: 20, color: accent),
+            const SizedBox(width: AppTokens.space8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null) ...[
+                    Text(
+                      title!,
+                      style:
+                          AppTypography.bodyStrong.copyWith(color: colors.ink),
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                  ],
+                  Text(
+                    message,
+                    style: AppTypography.body.copyWith(
+                      color: tone == BannerTone.info ? colors.ink : accent,
+                    ),
+                  ),
+                  if (actionLabel != null && onAction != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: onAction,
+                        style: TextButton.styleFrom(
+                          foregroundColor: accent,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.space8,
+                          ),
+                          textStyle: AppTypography.bodyStrong,
+                        ),
+                        child: Text(actionLabel!),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Generic segmented control used for theme choice, filters and unit toggles.
+class SegmentedControl<T> extends StatelessWidget {
+  const SegmentedControl({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.dense = false,
+    this.semanticLabel,
+  });
+
+  final T value;
+  final List<({T value, String label})> options;
+  final ValueChanged<T> onChanged;
+  final bool dense;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors(context);
+    final children = <Widget>[
+      for (var i = 0; i < options.length; i++) ...[
+        if (i > 0) const SizedBox(width: AppTokens.space4),
+        Expanded(
+          child: _Segment<T>(
+            option: options[i],
+            selected: options[i].value == value,
+            dense: dense,
+            onTap: () {
+              AppHaptics.tap();
+              onChanged(options[i].value);
+            },
+          ),
+        ),
+      ],
+    ];
+    final row = Row(mainAxisSize: MainAxisSize.min, children: children);
+    return Semantics(
+      label: semanticLabel,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: colors.kraft,
+          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+          border: Border.all(color: colors.rule),
+        ),
+        child: dense ? row : SizedBox(width: double.infinity, child: row),
+      ),
+    );
+  }
+}
+
+class _Segment<T> extends StatelessWidget {
+  const _Segment({
+    required this.option,
+    required this.selected,
+    required this.dense,
+    required this.onTap,
+  });
+
+  final ({T value, String label}) option;
+  final bool selected;
+  final bool dense;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: option.label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+        child: AnimatedContainer(
+          duration: AppTokens.durationFast,
+          curve: AppTokens.curveEnter,
+          constraints: BoxConstraints(minHeight: dense ? 36 : 48),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(
+            horizontal: dense ? AppTokens.space8 : AppTokens.space12,
+            vertical: dense ? AppTokens.space4 : AppTokens.space8,
+          ),
+          decoration: BoxDecoration(
+            color: selected ? colors.paperRaised : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+            border: Border.all(
+              color: selected ? colors.ruleStrong : Colors.transparent,
+            ),
+          ),
+          child: Text(
+            option.label,
+            textAlign: TextAlign.center,
+            style: (dense ? AppTypography.caption : AppTypography.bodyStrong)
+                .copyWith(
+              color: selected ? colors.ink : colors.inkSoft,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A lightweight skeleton placeholder. It fades in once and holds still so it
+/// works with reduced motion and never blocks `pumpAndSettle` in tests.
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({
+    super.key,
+    this.height = 14,
+    this.widthFactor = 1,
+    this.radius = AppTokens.radiusXs,
+  });
+
+  final double height;
+  final double widthFactor;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors(context);
+    return FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          color: colors.rule,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      ),
+    );
+  }
+}
+
+class SkeletonCard extends StatelessWidget {
+  const SkeletonCard({super.key, this.lines = 3});
+
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors(context);
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.space16),
+      decoration: BoxDecoration(
+        color: colors.paperRaised,
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        border: Border.all(color: colors.rule),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < lines; i++) ...[
+            if (i > 0) const SizedBox(height: AppTokens.space8),
+            SkeletonBox(widthFactor: i == 0 ? 0.55 : (i.isEven ? 0.9 : 0.75)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens a modal bottom sheet styled as a ledger sheet.
+Future<T?> showLedgerSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  final colors = _colors(context);
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: colors.paper,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppTokens.radiusLg),
+      ),
+    ),
+    builder: builder,
+  );
 }
 
 void showAppSnack(BuildContext context, String message,

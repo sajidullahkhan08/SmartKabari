@@ -1,15 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
+import '../../../core/formatting/dates.dart';
+import '../../../core/formatting/money.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/models/app_settings.dart';
+import '../../../domain/models/booking.dart';
+import '../../../domain/models/collector_earnings.dart';
 import '../../../domain/models/profile.dart';
+import '../../admin/presentation/admin_entry_button.dart';
+import '../../notifications/application/notifications_controller.dart';
 import '../application/profile_edit_controller.dart';
+
+/// Collector summary: completed jobs from their booking list and total
+/// earnings from the server ledger.
+final collectorProfileStatsProvider =
+    FutureProvider.autoDispose<({int completedJobs, int totalPaisa})>(
+        (ref) async {
+  final repo = ref.watch(collectorRepositoryProvider);
+  final results = await Future.wait<Object>([
+    repo.fetchMyCollectorJobs(),
+    repo.fetchMyEarnings(),
+  ]);
+  final jobs = results[0] as List<Booking>;
+  final earnings = results[1] as CollectorEarnings;
+  final completed =
+      jobs.where((job) => job.status == BookingStatus.completed).length;
+  return (completedJobs: completed, totalPaisa: earnings.totalPaisa);
+});
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -157,6 +183,8 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
         AccountStatus.suspended => 'Suspended',
       };
 
+  bool get _isCollector => widget.profile.role == UserRole.collector;
+
   @override
   Widget build(BuildContext context) {
     final provider = profileEditControllerProvider(widget.profile);
@@ -165,6 +193,9 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final settings = ref.watch(settingsControllerProvider);
+    final settingsController = ref.read(settingsControllerProvider.notifier);
+    final unread = ref.watch(unreadNotificationCountProvider);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: AppTokens.space24),
@@ -198,23 +229,47 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                     style: AppTypography.h2.copyWith(color: colors.ink),
                   ),
                   const SizedBox(height: AppTokens.space8),
-                  Semantics(
-                    label: 'Role $_roleLabel',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppTokens.space8,
-                        vertical: AppTokens.space4,
+                  Wrap(
+                    spacing: AppTokens.space8,
+                    runSpacing: AppTokens.space4,
+                    children: [
+                      Semantics(
+                        label: 'Role $_roleLabel',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.space8,
+                            vertical: AppTokens.space4,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.radiusXs),
+                            border: Border.all(color: colors.ochre),
+                          ),
+                          child: Text(
+                            _roleLabel,
+                            style: AppTypography.label
+                                .copyWith(color: colors.ochreInk),
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppTokens.radiusXs),
-                        border: Border.all(color: colors.ochre),
-                      ),
-                      child: Text(
-                        _roleLabel,
-                        style: AppTypography.label
-                            .copyWith(color: colors.ochreInk),
-                      ),
-                    ),
+                      if (widget.profile.deletionRequestedAt != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppTokens.space8,
+                            vertical: AppTokens.space4,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.radiusXs),
+                            color: colors.rustSoft,
+                          ),
+                          child: Text(
+                            'DELETION PENDING',
+                            style: AppTypography.label
+                                .copyWith(color: colors.rust),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -284,15 +339,266 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           loading: state.saving,
           onPressed: state.saving ? null : widget.onSave,
         ),
-        const SizedBox(height: AppTokens.space32),
+        if (_isCollector) ...[
+          const SizedBox(height: AppTokens.space24),
+          const PerforatedDivider(),
+          const SizedBox(height: AppTokens.space16),
+          _CollectorStats(profile: widget.profile),
+        ],
+        const SizedBox(height: AppTokens.space24),
         const PerforatedDivider(),
         const SizedBox(height: AppTokens.space16),
+        const SectionHeader(kicker: 'PREFERENCES', title: 'Appearance'),
+        const SizedBox(height: AppTokens.space12),
+        SegmentedControl<AppThemePreference>(
+          semanticLabel: 'Theme',
+          value: settings.themePreference,
+          options: const [
+            (value: AppThemePreference.system, label: 'System'),
+            (value: AppThemePreference.light, label: 'Light'),
+            (value: AppThemePreference.dark, label: 'Dark'),
+          ],
+          onChanged: settingsController.setTheme,
+        ),
+        const SizedBox(height: AppTokens.space24),
+        const SectionHeader(kicker: 'ALERTS', title: 'Notifications'),
+        const SizedBox(height: AppTokens.space4),
+        Text(
+          'Choose what you want to hear about. Preferences are saved on this '
+          'device; push notifications are not enabled in this version.',
+          style: AppTypography.caption.copyWith(color: colors.inkMuted),
+        ),
+        const SizedBox(height: AppTokens.space8),
+        _SettingSwitch(
+          title: 'Pickup updates',
+          subtitle: 'Status changes on your pickups',
+          value: settings.bookingUpdates,
+          onChanged: settingsController.setBookingUpdates,
+        ),
+        _SettingSwitch(
+          title: 'Pickup reminders',
+          subtitle: 'A reminder on the day of pickup',
+          value: settings.pickupReminders,
+          onChanged: settingsController.setPickupReminders,
+        ),
+        _SettingSwitch(
+          title: 'Price alerts',
+          subtitle: 'When reference rates change',
+          value: settings.priceAlerts,
+          onChanged: settingsController.setPriceAlerts,
+        ),
+        const SizedBox(height: AppTokens.space24),
+        const PerforatedDivider(),
+        const SizedBox(height: AppTokens.space16),
+        _ProfileLinkTile(
+          icon: Icons.notifications_none,
+          title: 'Activity & notifications',
+          subtitle:
+              unread > 0 ? '$unread unread' : 'Pickup and account updates',
+          onTap: () => context.push(AppRoutes.activity),
+        ),
+        if (!_isCollector)
+          _ProfileLinkTile(
+            icon: Icons.bookmark_border,
+            title: 'Saved addresses',
+            subtitle: 'Reuse your home or shop address',
+            onTap: () => context.push(AppRoutes.customerAddresses),
+          ),
+        _ProfileLinkTile(
+          icon: Icons.help_outline,
+          title: 'Help & FAQ',
+          subtitle: _isCollector
+              ? 'How pickups and earnings work'
+              : 'Rates, estimates and receipts',
+          onTap: () => context.push(AppRoutes.help),
+        ),
+        _ProfileLinkTile(
+          icon: Icons.support_agent_outlined,
+          title: 'Contact support',
+          subtitle: 'Questions, issues or account deletion',
+          onTap: () => context.push(AppRoutes.support),
+        ),
+        _ProfileLinkTile(
+          icon: Icons.privacy_tip_outlined,
+          title: 'Privacy policy',
+          onTap: () => context.push(AppRoutes.privacy),
+        ),
+        _ProfileLinkTile(
+          icon: Icons.description_outlined,
+          title: 'Terms of use',
+          onTap: () => context.push(AppRoutes.terms),
+        ),
+        const SizedBox(height: AppTokens.space16),
+        const PerforatedDivider(),
+        const SizedBox(height: AppTokens.space16),
+        const AdminEntryButton(),
         SecondaryButton(
           label: 'Sign out',
           icon: Icons.logout,
           danger: true,
           onPressed: state.saving ? null : widget.onSignOut,
         ),
+      ],
+    );
+  }
+}
+
+class _SettingSwitch extends StatelessWidget {
+  const _SettingSwitch({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title,
+          style: AppTypography.bodyStrong.copyWith(color: colors.ink)),
+      subtitle: Text(
+        subtitle,
+        style: AppTypography.caption.copyWith(color: colors.inkMuted),
+      ),
+      value: value,
+      onChanged: (next) {
+        AppHaptics.tap();
+        onChanged(next);
+      },
+    );
+  }
+}
+
+class _ProfileLinkTile extends StatelessWidget {
+  const _ProfileLinkTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return Semantics(
+      button: true,
+      label: subtitle == null ? title : '$title, $subtitle',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            AppHaptics.tap();
+            onTap();
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
+              child: Row(
+                children: [
+                  Icon(icon, size: 22, color: colors.inkSoft),
+                  const SizedBox(width: AppTokens.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: AppTypography.bodyStrong
+                              .copyWith(color: colors.ink),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle!,
+                            style: AppTypography.caption
+                                .copyWith(color: colors.inkMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: colors.inkMuted),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CollectorStats extends ConsumerWidget {
+  const _CollectorStats({required this.profile});
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    final stats = ref.watch(collectorProfileStatsProvider);
+    final approved = profile.accountStatus == AccountStatus.active;
+    final memberSince = profile.createdAt ?? profile.approvedAt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(kicker: 'KABARIWALA', title: 'Your record'),
+        const SizedBox(height: AppTokens.space8),
+        stats.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppTokens.space8),
+            child: SkeletonCard(lines: 2),
+          ),
+          error: (_, __) => const InfoNote(
+            text: 'Could not load your jobs and earnings total right now.',
+          ),
+          data: (value) => Column(
+            children: [
+              LedgerRow(
+                label: 'Completed jobs',
+                value: '${value.completedJobs}',
+              ),
+              LedgerRow(
+                label: 'Total earnings',
+                value: Money.format(value.totalPaisa),
+                strong: true,
+              ),
+            ],
+          ),
+        ),
+        LedgerRow(
+          label: 'Approval status',
+          value: approved ? 'Approved' : 'Pending review',
+        ),
+        if (memberSince != null)
+          LedgerRow(
+            label: 'Member since',
+            value: Dates.formatDate(memberSince),
+          ),
+        if (profile.statusReason != null &&
+            profile.statusReason!.trim().isNotEmpty) ...[
+          const SizedBox(height: AppTokens.space8),
+          Text(
+            'Admin note: ${profile.statusReason!.trim()}',
+            style: AppTypography.caption.copyWith(color: colors.inkMuted),
+          ),
+        ],
       ],
     );
   }

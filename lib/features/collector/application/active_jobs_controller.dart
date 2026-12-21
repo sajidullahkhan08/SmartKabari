@@ -31,6 +31,17 @@ class ActiveJobsController extends AutoDisposeAsyncNotifier<List<Booking>> {
     );
   }
 
+  /// Refreshes without clearing the visible list (background polling for a
+  /// customer confirmation). Errors keep the last known list.
+  Future<void> silentRefresh() async {
+    try {
+      final jobs = await _load(ref.read(collectorRepositoryProvider));
+      state = AsyncData(jobs);
+    } catch (_) {
+      // Keep the last known list; pull-to-refresh surfaces errors.
+    }
+  }
+
   static Future<List<Booking>> _load(CollectorRepository repo) async {
     final jobs = await repo.fetchMyCollectorJobs();
     return [

@@ -20,4 +20,14 @@ class OpenJobsController extends AutoDisposeAsyncNotifier<List<OpenJob>> {
       () => ref.read(collectorRepositoryProvider).fetchOpenJobs(),
     );
   }
+
+  /// Refreshes without clearing the visible list (used by background polling).
+  Future<void> silentRefresh() async {
+    try {
+      final jobs = await ref.read(collectorRepositoryProvider).fetchOpenJobs();
+      state = AsyncData(jobs);
+    } catch (_) {
+      // Keep showing the last successful list; pull-to-refresh surfaces errors.
+    }
+  }
 }

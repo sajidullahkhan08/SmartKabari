@@ -12,7 +12,8 @@ import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
-  const SignUpScreen({super.key});
+  const SignUpScreen({super.key, this.initialRole});
+  final UserRole? initialRole;
 
   @override
   ConsumerState<SignUpScreen> createState() => _SignUpScreenState();
@@ -84,6 +85,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   bool _obscure = true;
 
   @override
+  void initState() {
+    super.initState();
+    _role = widget.initialRole ?? UserRole.customer;
+  }
+
+  @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
@@ -117,7 +124,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       return;
     }
 
-    final failure = await ref.read(authControllerProvider.notifier).signUp(
+    final result = await ref.read(authControllerProvider.notifier).signUp(
           fullName: name,
           phone: phone,
           email: _email.text,
@@ -125,8 +132,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           role: _role,
         );
 
-    if (failure != null && mounted) {
-      setState(() => _formError = failure.message);
+    if (!mounted) return;
+    switch (result) {
+      case SignUpNeedsVerification(:final email):
+        context.go(
+          '${AppRoutes.verifyEmail}?email=${Uri.encodeQueryComponent(email)}',
+        );
+      case SignUpFailed(:final failure):
+        setState(() => _formError = failure.message);
+      case SignUpSignedIn():
+        break;
     }
   }
 
@@ -210,7 +225,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             const SizedBox(height: 8),
             const InfoNote(
               text:
-                  'Kabariwala accounts are verified before accepting pickups.',
+                  'First verify your email with a 6-digit code, then an admin reviews your Kabariwala account before you can accept pickups.',
             ),
           ],
           if (_formError != null) ...[

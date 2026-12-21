@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
+import '../../../core/formatting/dates.dart';
+import '../../../core/formatting/money.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/widgets.dart';
+import '../../../domain/inputs/booking_item_input.dart';
 import '../../../domain/models/booking.dart';
 import '../../../domain/models/receipt.dart';
 import '../../../domain/repositories/customer_booking_repository.dart';
@@ -110,6 +114,53 @@ class ReceiptScreen extends ConsumerWidget {
     }
   }
 
+  String _receiptText(ReceiptBundle bundle) {
+    final receipt = bundle.receipt;
+    final booking = bundle.booking;
+    final buffer = StringBuffer()
+      ..writeln('SmartKabari cash payment receipt')
+      ..writeln('Receipt: ${receipt.receiptNo}')
+      ..writeln('Slip: ${booking.slipNo}')
+      ..writeln('Amount: ${Money.format(receipt.amountPaisa)}')
+      ..writeln('Method: ${receipt.method.toUpperCase()}')
+      ..writeln('Paid on: ${Dates.formatDate(receipt.paidAt)}')
+      ..writeln(
+          'Pickup: ${Dates.formatPickup(booking.pickupDate, booking.slot)}')
+      ..writeln(
+          'Address: ${booking.addressLine}, ${booking.area}, ${booking.city}')
+      ..writeln('Items:');
+    for (final item in booking.items) {
+      final grams = item.actualGrams ?? item.estimatedGrams;
+      final total =
+          item.lineTotalPaisa ?? ((grams * item.pricePerKgPaisa + 500) ~/ 1000);
+      buffer.writeln(
+        '- ${item.materialName}: ${(grams / 1000).toStringAsFixed(2)} kg · ${Money.format(total)}',
+      );
+    }
+    buffer.write('Final amount was calculated by the server after weighing.');
+    return buffer.toString();
+  }
+
+  Future<void> _copy(
+    BuildContext context,
+    String text,
+    String message,
+  ) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) showAppSnack(context, message);
+  }
+
+  void _bookAgain(BuildContext context, Booking booking) {
+    final items = [
+      for (final item in booking.items)
+        BookingItemInput(
+          materialId: item.materialId,
+          grams: item.actualGrams ?? item.estimatedGrams,
+        ),
+    ];
+    context.push(AppRoutes.request, extra: items);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final receipt = ref.watch(receiptBundleProvider(bookingId));
@@ -149,7 +200,33 @@ class ReceiptScreen extends ConsumerWidget {
             const InfoNote(
               text: 'Price locked at booking. Payment was cash on pickup.',
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Share or save as text',
+              icon: Icons.ios_share_outlined,
+              onPressed: () => _copy(
+                context,
+                _receiptText(bundle),
+                'Receipt copied as text. Paste it to save or share.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: 'Copy receipt number',
+              icon: Icons.copy_outlined,
+              onPressed: () => _copy(
+                context,
+                bundle.receipt.receiptNo,
+                'Receipt number copied.',
+              ),
+            ),
+            const SizedBox(height: 8),
+            SecondaryButton(
+              label: 'Book again',
+              icon: Icons.replay,
+              onPressed: () => _bookAgain(context, bundle.booking),
+            ),
+            const SizedBox(height: 16),
             SecondaryButton(
               label: 'Done',
               onPressed: () => _done(context),

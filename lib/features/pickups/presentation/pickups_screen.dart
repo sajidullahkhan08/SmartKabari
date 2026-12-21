@@ -5,12 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/error/app_failure.dart';
+import '../../../core/formatting/status_steps.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/formatting/dates.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
+import '../../../domain/inputs/booking_item_input.dart';
+import '../../../domain/models/booking.dart';
+import '../../notifications/presentation/notification_bell.dart';
 import '../application/pickups_controller.dart';
 import 'widgets/pickup_card.dart';
 
@@ -36,6 +41,8 @@ class PickupsScreen extends ConsumerStatefulWidget {
 class _PickupsScreenState extends ConsumerState<PickupsScreen>
     with WidgetsBindingObserver {
   int _tab = 0;
+  final _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -46,7 +53,19 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _searchController.dispose();
     super.dispose();
+  }
+
+  void _bookAgain(Booking booking) {
+    final items = [
+      for (final item in booking.items)
+        BookingItemInput(
+          materialId: item.materialId,
+          grams: item.actualGrams ?? item.estimatedGrams,
+        ),
+    ];
+    context.push(AppRoutes.request, extra: items);
   }
 
   @override
@@ -72,8 +91,27 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(kicker: 'PICKUP LEDGER', title: 'Pickups'),
-          const SizedBox(height: AppTokens.space12),
+          const SectionHeader(
+            kicker: 'PICKUP LEDGER',
+            title: 'Pickups',
+            trailing: NotificationBell(),
+          ),
+          const SizedBox(height: AppTokens.space8),
+          AppTextField(
+            label: 'Search by slip number',
+            controller: _searchController,
+            onChanged: (value) => setState(() => _query = value.trim()),
+            textInputAction: TextInputAction.search,
+          ),
+          if (bookings.valueOrNull?.any((b) => b.isActive) == true) ...[
+            const SizedBox(height: AppTokens.space8),
+            _UpcomingBanner(
+              booking: (bookings.valueOrNull!.where((b) => b.isActive).toList()
+                    ..sort((a, b) => a.pickupDate.compareTo(b.pickupDate)))
+                  .first,
+            ),
+          ],
+          const SizedBox(height: AppTokens.space8),
           _PickupsTabs(
             index: _tab,
             onSelected: (index) => setState(() => _tab = index),
@@ -99,9 +137,29 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
                 final completed = all
                     .where((b) => _completedStatuses.contains(b.status))
                     .toList();
-                final shown = _tab == 0 ? active : completed;
+                final query = _query.toLowerCase();
+                bool matches(Booking b) =>
+                    query.isEmpty ||
+                    b.slipNo.toLowerCase().contains(query) ||
+                    b.items.any(
+                      (item) => item.materialName.toLowerCase().contains(query),
+                    );
+                final shown =
+                    (_tab == 0 ? active : completed).where(matches).toList();
 
                 if (shown.isEmpty) {
+                  if (_query.isNotEmpty) {
+                    return EmptyState(
+                      icon: Icons.search,
+                      title: 'No pickups match "$_query"',
+                      message: 'Check the slip number and try again.',
+                      actionLabel: 'Clear search',
+                      onAction: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    );
+                  }
                   return RefreshIndicator(
                     onRefresh: _refresh,
                     child: LayoutBuilder(
@@ -150,6 +208,11 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
                         onViewReceipt: booking.status == BookingStatus.completed
                             ? () => context.push(AppRoutes.receipt(booking.id))
                             : null,
+                        onBookAgain:
+                            booking.status == BookingStatus.completed ||
+                                    booking.status == BookingStatus.cancelled
+                                ? () => _bookAgain(booking)
+                                : null,
                       );
                     },
                   ),
@@ -159,6 +222,21 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _UpcomingBanner extends StatelessWidget {
+  const _UpcomingBanner({required this.booking});
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    return StatusBanner(
+      tone: BannerTone.info,
+      message:
+          'Next pickup: ${Dates.formatPickup(booking.pickupDate, booking.slot)} '
+          '· ${bookingStatusLabel(booking.status)}. ${customerNextStep(booking.status)}',
     );
   }
 }

@@ -109,6 +109,13 @@ void main() {
           'Exact address and customer contact are shared after you accept.'),
       findsOneWidget,
     );
+    expect(
+      find.text(
+        'Next: accept, call the customer if needed, start your trip, then '
+        'record the actual weights. Your estimate is Rs 1,158.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Accept pickup'), findsOneWidget);
   });
 
