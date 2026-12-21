@@ -60,13 +60,18 @@ Additional evidence screenshots:
 The complete two-role pickup loop is implemented and live-verified:
 
 - **Auth and routing:** email/password sign-in and sign-up with email
-  confirmation kept on, in-app 6-digit OTP verification and a
-  `smartkabari://auth-callback` deep-link fallback, resend cooldown, verified
-  banner, password reset via recovery OTP/deep link, pending Kabariwala
-  approval gate with pull/resume/Realtime auto-detect, suspended state with
-  status reason, role-aware `go_router` redirects, flattened
-  customer/collector tab shells, and `state.extra` handoff from catalogue to
-  estimate/request.
+  confirmation kept on. The app is link-first because new Supabase Free
+  projects using the built-in mailer send the default link-only templates
+  (`{{ .ConfirmationURL }}`): the user opens the confirmation link on the same
+  phone (`smartkabari://auth-callback`), which signs them in, or the recovery
+  link, which opens the set-new-password screen even on a cold start. The
+  check-inbox screens offer "Resend email" with a 60 s cooldown, and an "I've
+  opened the link" re-check. Optional 6-digit code entry (`{{ .Token }}`)
+  stays behind the `AUTH_EMAIL_OTP` build flag for projects with custom SMTP
+  and edited templates. Also: pending Kabariwala approval gate with
+  pull/resume/Realtime auto-detect, suspended state with status reason,
+  role-aware `go_router` redirects, flattened customer/collector tab shells,
+  and `state.extra` handoff from catalogue to estimate/request.
 - **Hidden Admin Review console:** visible only to users in the SQL-seeded
   `public.admin_users` allowlist (server-checked via `is_admin()`); approve,
   reject, suspend and reactivate Kabariwalas with a mandatory 3–300 character
@@ -147,10 +152,22 @@ docs/                master spec, Part A/B/C work packages, screenshots
    account-deletion workflow, and Realtime for notifications.
 4. Configure Supabase Auth (Dashboard → Authentication):
    - Keep email confirmation enabled.
-   - Add `smartkabari://auth-callback` to Redirect URLs.
-   - Update the confirmation and recovery email templates to show the 6-digit
-     code (`{{ .Token }}`); the default link still works as a fallback through
-     the custom scheme when `emailRedirectTo` is `smartkabari://auth-callback`.
+   - Set the **Site URL** to a real URL (not `localhost:3000`) and add
+     `smartkabari://auth-callback` to **Redirect URLs**. Both confirmation and
+     recovery links return through this custom scheme.
+   - Default (free-plan) mode: leave the built-in confirmation and recovery
+     templates unchanged; they include the link the app handles. Free-plan
+     notes: projects created on/after 2026-06-03 cannot edit auth email
+     templates while using the built-in mailer, and the built-in mailer only
+     delivers to project team addresses (max 2 emails/hour). To deliver mail
+     to real users, configure **custom SMTP** (Authentication → SMTP; free on
+     the Free plan, raises the limit to 30 emails/hour) or a Send Email hook;
+     either also unlocks the templates.
+   - Optional code mode: after adding `{{ .Token }}` to both templates, enable
+     the in-app 6-digit code fields with
+     `--dart-define=AUTH_EMAIL_OTP=true` (or add `"AUTH_EMAIL_OTP": true` to
+     `config/dev.json`). Without the flag, the app uses the link-first flow
+     and shows no code fields.
 5. Run the app:
 
 ```bash
@@ -162,10 +179,11 @@ flutter run --dart-define-from-file=config/dev.json
 itself reads only `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from
 `config/dev.json`.
 
-Create accounts through the app. New accounts verify their email with the
-6-digit code (or the deep link), and collector accounts start `pending` until
-approved. To grant the hidden Admin Review console to an operator, seed the
-allowlist manually in SQL (there is no client write path):
+Create accounts through the app. New accounts verify their email by opening
+the confirmation link on the phone (or with the 6-digit code when
+`AUTH_EMAIL_OTP=true`), and collector accounts start `pending` until approved.
+To grant the hidden Admin Review console to an operator, seed the allowlist
+manually in SQL (there is no client write path):
 
 ```sql
 insert into public.admin_users (user_id, note)
@@ -195,17 +213,26 @@ committed to Git):
 - `demo.other@example.com`
 - `demo.collector@example.com` (approved and active)
 
-Email confirmation is enabled on the live project. New sign-ups no longer wait
-for a small error message: the app shows a check-inbox screen with a 6-digit
-OTP field, resend cooldown and deep-link fallback, then the collector pending
-screen shows a verified banner plus approval status that refreshes on pull,
-app resume and Realtime profile updates. The three demo accounts above are
-already confirmed. **Dashboard follow-up still required:** update the live
-confirmation/recovery email templates to include `{{ .Token }}`, add
-`smartkabari://auth-callback` to Redirect URLs, and set the Auth Site URL away
-from `localhost:3000`. Until those dashboard settings change, delivered
-emails still use the old link/redirect behavior and in-app OTP delivery cannot
-be confirmed end-to-end.
+Email confirmation is enabled on the live project. New sign-ups see a
+check-inbox screen that guides them to open the confirmation link on the same
+phone, with a resend-email cooldown and an "I've opened the link" re-check;
+password reset sends a recovery link that opens the set-new-password screen
+(including on a cold start). The collector pending screen shows a verified
+banner plus approval status that refreshes on pull, app resume and Realtime
+profile updates. The three demo accounts above are already confirmed.
+
+**Free-plan behavior and dashboard follow-up:** the app defaults to the
+link-first flow because the live project's built-in Supabase mailer sends the
+default link-only templates (`{{ .Token }}` templates are locked on the Free
+plan until custom SMTP or a Send Email hook is configured; the built-in mailer
+also only reaches project team addresses, max 2 emails/hour). **Dashboard
+follow-up still required for real outside users:** add
+`smartkabari://auth-callback` to Redirect URLs, set the Site URL away from
+`localhost:3000`, and configure custom SMTP (or a Send Email hook) so
+confirmation/recovery emails reach non-team addresses. After updating both
+templates to include `{{ .Token }}`, the optional 6-digit code mode can be
+enabled with `--dart-define=AUTH_EMAIL_OTP=true`. Until those dashboard steps
+are done, only link-based delivery to team addresses is usable.
 
 ## Verification
 
@@ -218,9 +245,10 @@ flutter test
 ```
 
 Current verified result (2026-12-21, `v1.1.0+2`): `dart format` clean,
-`flutter analyze` reports no issues, and **279 tests pass** across 35 test
+`flutter analyze` reports no issues, and **288 tests pass** across 36 test
 files. Coverage includes the original booking flow plus Phase 0–6 additions:
-auth OTP/resend cooldown/recovery routing/pending auto-detect, admin
+link-first auth screens, resend-email cooldown, recovery cold-start PKCE
+signal, OTP-flag mode, pending auto-detect, admin
 guard/RPC UI and hidden-route checks, welcome and role walkthroughs, onboarding
 gates, settings persistence and load/save failure fallbacks, offline banner
 live region and reconnect refetch, notification grouping/bell/unread/mark-read
@@ -317,6 +345,28 @@ A7 integration pass on the installed release APK (API 34 emulator):
 
 ## Release build
 
+### Release signing
+
+Release builds use your own upload key when `android/key.properties` exists
+(git-ignored). Copy `android/key.properties.example`, generate a key once, and
+back it up somewhere safe - losing the key means you cannot update the app on
+Google Play:
+
+```bash
+keytool -genkeypair -v -keystore android/app/upload-keystore.jks ^
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+Then fill in `storePassword`, `keyPassword`, `keyAlias` and
+`storeFile=app/upload-keystore.jks` in `android/key.properties`. `*.jks`,
+`*.keystore` and `android/key.properties` are git-ignored and must never be
+committed. When `android/key.properties` is absent, release builds fall back to
+the debug signing key so local release testing still works. For Google Play,
+also build an app bundle with `flutter build appbundle --release
+--dart-define-from-file=config/dev.json`.
+
+### Build and verify
+
 ```bash
 flutter clean
 flutter pub get
@@ -325,28 +375,31 @@ flutter test
 flutter build apk --release --dart-define-from-file=config/dev.json
 ```
 
-Verified `v1.0.0` release artifact (2026-12-21, earlier revision; the current
-source is `1.1.0+2` and a fresh signed release APK/device pass is pending an
-Android device or emulator):
+Verified `v1.1.0+2` release artifact (2026-12-21, built locally on Windows
+without an Android device or emulator):
 
 - Path: `build/app/outputs/flutter-apk/app-release.apk`
-- Size: 55,777,067 bytes (53.2 MB)
-- SHA-256: `CDD87777ECE4247A41803447F695AEB8AE131D266D59FF0240F7C6C0AD95083B`
-- Package: `com.smartkabari.mobile`, versionCode `1`, versionName `1.0.0`
+- Size: 57,795,679 bytes (55.1 MB)
+- SHA-256: `E3E0F62F98A758BF5AF01FA871DBA6DFED164880296F53A1D4202FF20B56A65A`
+- Signer: `CN=SmartKabari, OU=Mobile, O=SmartKabari, L=Islamabad, C=PK`
+  (release key from the local git-ignored `android/key.properties`; certificate
+  SHA-256 `48b93f7ddf8b574cee04b6a7ffe5d0c7d06dfa2ac36c9e6e6df97d7035eaac97`)
+- Package: `com.smartkabari.mobile`, versionCode `2`, versionName `1.1.0`
 - minSdk `24`, targetSdk `36`, launchable activity
   `com.smartkabari.smartkabari.MainActivity`
 - Manifest permission: `android.permission.INTERNET`, plus the
-  `smartkabari://auth-callback` deep-link intent filter added for Phase 0.
-- Installed with `adb install -r` on an API 34 x86_64 emulator and verified
-  against the live Supabase project.
-- The debug-only `/dev/gallery` route is guarded by `kDebugMode`, so it is not
-  reachable in this release build.
-- Release tag: `v1.0.0`; APK attached to the GitHub release.
+  `smartkabari://auth-callback` deep-link intent filter.
+- Branded legacy + adaptive launcher icon (Kraft Ledger moss/paper "SK" slip).
+- Debug-only `/dev/gallery` is guarded by `kDebugMode`, so it is not reachable
+  in the release build; `AUTH_EMAIL_OTP` defaults to false (link-first auth).
+- Not installed on a device/emulator during this pass (only Windows tooling
+  was available), so the on-device screenshot/TalkBack/200% pass for the new
+  screens is still a follow-up.
 
-For `v1.1.0`, the Android debug APK build is verified locally (no Android
-device was connected during this pass, only Windows/Chrome/Edge). A device
-screenshot/TalkBack/200% pass for the newly added screens and a fresh signed
-release APK remain follow-ups once an emulator or device is available.
+Earlier `v1.0.0` release artifact (2026-12-21, tagged, installed and verified
+on an API 34 x86_64 emulator): 55,777,067 bytes, SHA-256
+`CDD87777ECE4247A41803447F695AEB8AE131D266D59FF0240F7C6C0AD95083B`,
+versionCode `1`, versionName `1.0.0`, attached to the GitHub `v1.0.0` release.
 
 ## Known limitations and deviations
 
@@ -357,11 +410,14 @@ release APK remain follow-ups once an emulator or device is available.
   (glass 200, hard plastic 3500, e-waste 15000 paisa/kg). Master §6.12 lists
   different glass/hard-plastic prices and copper instead of e-waste; Part A's
   owner checklist is treated as authoritative for the seed.
-- **Email confirmation:** enabled on the live project, contrary to the older
-  master §12.1 note. The app now handles it with in-app 6-digit OTP
-  verification and a deep-link fallback (not a plain confirmation message).
-  Dashboard email-template and Redirect URL updates are still required for
-  live OTP delivery, as noted above.
+- **Email confirmation on the Free plan:** enabled on the live project. The
+  app defaults to the link-first flow because the built-in mailer sends locked
+  link-only templates and only delivers to team addresses (max 2/hour).
+  Dashboard Redirect URL/Site URL configuration and custom SMTP (or a Send
+  Email hook) are still required before outside users receive mail; once both
+  templates include `{{ .Token }}`, build with
+  `--dart-define=AUTH_EMAIL_OTP=true` to enable the in-app 6-digit code
+  fields.
 - **Collector approval and admin tooling:** there is still no admin role in
   `profiles`. Approvals and suspension happen through the hidden Admin Review
   console, visible only to the SQL-seeded `admin_users` allowlist. Support

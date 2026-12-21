@@ -38,6 +38,7 @@ export '../../features/auth/application/auth_controller.dart'
         authActionProvider,
         authControllerProvider,
         currentProfileProvider,
+        emailOtpEnabledProvider,
         passwordRecoveryActiveProvider;
 export '../../features/settings/application/settings_controller.dart'
     show SettingsController, settingsControllerProvider, themeModeFor;

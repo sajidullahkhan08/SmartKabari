@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'core/auth/recovery_pkce_storage.dart';
 import 'core/config/env.dart';
 import 'core/di/providers.dart';
 import 'data/local/estimate_draft_store.dart';
@@ -19,13 +20,17 @@ Future<void> main() async {
   await Supabase.initialize(
     url: Env.supabaseUrl,
     publishableKey: Env.supabaseKey,
-    authOptions: const FlutterAuthClientOptions(
+    authOptions: FlutterAuthClientOptions(
       authFlowType: AuthFlowType.pkce,
-      // Exchanges smartkabari://auth-callback links (and handles manual
-      // copy/paste OTP via verifyOTP as the primary path).
+      // Exchanges smartkabari://auth-callback confirmation and recovery
+      // links. Code-based OTP entry is optional (see AuthConfig).
       detectSessionInUri: true,
+      pkceAsyncStorage: RecoveryAwarePkceStorage(),
     ),
   );
+  // A recovery link exchanged during initialization fires before the widget
+  // tree listens to auth events; carry that intent into the first frame.
+  final initialRecovery = PasswordRecoverySignal.pending;
   AppSettings settings = AppSettings.fallback;
   try {
     settings = await SharedPreferencesSettingsRepository().load();
@@ -41,6 +46,8 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
+        if (initialRecovery)
+          passwordRecoveryActiveProvider.overrideWith((ref) => true),
         initialSettingsProvider.overrideWithValue(settings),
         initialEstimateDraftProvider.overrideWithValue(draft),
       ],

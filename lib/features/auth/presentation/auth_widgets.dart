@@ -100,19 +100,23 @@ class AuthErrorBanner extends StatelessWidget {
 }
 
 /// Resend button with a visible cooldown so users cannot hammer the email
-/// endpoint and always know when another code can be requested.
+/// endpoint and always know when another email can be requested.
 class ResendCodeButton extends StatefulWidget {
   const ResendCodeButton({
     super.key,
     required this.onResend,
     this.cooldown = const Duration(seconds: 60),
     this.startCoolingDown = true,
+    this.label = 'Resend code',
     this.successMessage = 'A new code is on its way. Check your inbox.',
   });
 
   final Future<AppFailure?> Function() onResend;
   final Duration cooldown;
   final bool startCoolingDown;
+
+  /// Idle label, for example `Resend code` or `Resend email`.
+  final String label;
   final String successMessage;
 
   @override
@@ -175,10 +179,10 @@ class _ResendCodeButtonState extends State<ResendCodeButton> {
     final enabled = !waiting && !_sending;
     return SecondaryButton(
       label: waiting
-          ? 'Resend code in ${_remaining}s'
+          ? '${widget.label} in ${_remaining}s'
           : _sending
               ? 'Sending…'
-              : 'Resend code',
+              : widget.label,
       icon: Icons.mail_outline,
       onPressed: enabled ? _resend : null,
     );

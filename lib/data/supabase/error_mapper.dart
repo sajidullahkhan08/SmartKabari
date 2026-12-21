@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/config/auth_config.dart';
 import '../../core/connectivity/connectivity_bus.dart';
 import '../../core/error/app_failure.dart';
 
@@ -64,11 +65,12 @@ AppFailure _mapAuthError(Object error) {
       'email_exists' =>
         'An account with this email already exists.',
       'weak_password' => 'Choose a stronger password (at least 8 characters).',
-      'email_not_confirmed' =>
-        "Your email isn't verified yet. Enter the code from your inbox or resend the email.",
-      'otp_expired' ||
-      'invalid_otp' =>
-        'That code is incorrect or has expired. Check the digits or request a new code.',
+      'email_not_confirmed' => AuthConfig.emailOtpEnabled
+          ? "Your email isn't verified yet. Enter the code from your inbox or resend the email."
+          : "Your email isn't verified yet. Open the link in your inbox or resend the email.",
+      'otp_expired' || 'invalid_otp' => AuthConfig.emailOtpEnabled
+          ? 'That code is incorrect or has expired. Check the digits or request a new code.'
+          : 'That link has expired or was already used. Request a new email and try again.',
       'over_email_send_rate_limit' ||
       'over_request_rate_limit' ||
       'rate_limit_exceeded' =>

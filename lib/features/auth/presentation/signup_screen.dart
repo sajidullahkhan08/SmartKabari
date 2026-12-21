@@ -223,9 +223,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           ),
           if (_role == UserRole.collector) ...[
             const SizedBox(height: 8),
-            const InfoNote(
-              text:
-                  'First verify your email with a 6-digit code, then an admin reviews your Kabariwala account before you can accept pickups.',
+            InfoNote(
+              text: ref.watch(emailOtpEnabledProvider)
+                  ? 'First verify your email with a 6-digit code, then an admin reviews your Kabariwala account before you can accept pickups.'
+                  : 'First verify your email using the link we send you, then an admin reviews your Kabariwala account before you can accept pickups.',
             ),
           ],
           if (_formError != null) ...[

@@ -21,3 +21,4 @@ config/dev.json
 Thumbs.db
 .idea/
 .vscode/
+Project Context*.json

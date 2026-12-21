@@ -58,7 +58,7 @@ void main() {
       ..failure = const AppFailure(
         code: 'email_not_confirmed',
         message:
-            "Your email isn't verified yet. Enter the code from your inbox or resend the email.",
+            "Your email isn't verified yet. Open the link in your inbox or resend the email.",
         isRetryable: false,
       );
     final container = ProviderContainer(
@@ -97,7 +97,9 @@ void main() {
     await tester.pump();
     expect(find.text('Check your inbox'), findsOneWidget);
     expect(
-      find.text('We sent a 6-digit verification code to new@example.com.'),
+      find.text(
+        'We sent a confirmation link to new@example.com. Open it on this phone to verify your email and sign in.',
+      ),
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox());

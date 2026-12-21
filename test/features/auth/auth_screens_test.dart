@@ -7,6 +7,7 @@ import 'package:smartkabari/core/theme/app_theme.dart';
 import 'package:smartkabari/domain/enums.dart';
 import 'package:smartkabari/domain/models/profile.dart';
 import 'package:smartkabari/features/auth/presentation/auth_widgets.dart';
+import 'package:smartkabari/features/auth/presentation/forgot_password_screen.dart';
 import 'package:smartkabari/features/auth/presentation/pending_approval_screen.dart';
 import 'package:smartkabari/features/auth/presentation/verify_email_screen.dart';
 
@@ -108,10 +109,59 @@ void main() {
       );
       expect(find.text('Resend code'), findsOneWidget);
     });
+
+    testWidgets('uses a custom label for email resends', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: ResendCodeButton(
+              label: 'Resend email',
+              cooldown: const Duration(seconds: 2),
+              onResend: () async => null,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Resend email in 2s'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Resend email'), findsOneWidget);
+    });
   });
 
-  group('VerifyEmailScreen', () {
-    testWidgets('shows check-inbox state and verifies the 6-digit code',
+  group('VerifyEmailScreen (link-first default)', () {
+    testWidgets('shows link instructions without a code field', (tester) async {
+      final auth = FakeAuthRepository(email: 'new@example.com');
+      final profiles = FakeProfileRepository(null);
+      await tester.pumpWidget(
+        _wrap(
+          const VerifyEmailScreen(email: 'new@example.com'),
+          [
+            authRepositoryProvider.overrideWithValue(auth),
+            profileRepositoryProvider.overrideWithValue(profiles),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(
+        find.text(
+          'We sent a confirmation link to new@example.com. Open it on this phone to verify your email and sign in.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text("I've opened the link"), findsOneWidget);
+      expect(find.textContaining('Resend email in'), findsOneWidget);
+      expect(find.text('6-digit code'), findsNothing);
+      expect(find.text('Verify email'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('resend email calls Supabase after the cooldown',
         (tester) async {
       final auth = FakeAuthRepository(email: 'new@example.com');
       await tester.pumpWidget(
@@ -120,8 +170,69 @@ void main() {
           [
             authRepositoryProvider.overrideWithValue(auth),
             profileRepositoryProvider
-                .overrideWithValue(FakeProfileRepository(_activeCollector)),
+                .overrideWithValue(FakeProfileRepository(null)),
           ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.pump(const Duration(seconds: 61));
+      await tester.tap(find.text('Resend email'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(auth.calls, contains('resendSignupEmail:new@example.com'));
+      expect(
+        find.text('A new confirmation email is on its way. Check your inbox.'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('opened-link check reports when confirmation is still pending',
+        (tester) async {
+      final auth = FakeAuthRepository(userId: null);
+      await tester.pumpWidget(
+        _wrap(
+          const VerifyEmailScreen(email: 'new@example.com'),
+          [
+            authRepositoryProvider.overrideWithValue(auth),
+            profileRepositoryProvider
+                .overrideWithValue(FakeProfileRepository(null)),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text("I've opened the link"));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text(
+          "We haven't received your confirmation yet. Open the link from your email on this phone, then try again.",
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('VerifyEmailScreen (code mode enabled)', () {
+    List<Override> otpOverrides(FakeAuthRepository auth) => [
+          emailOtpEnabledProvider.overrideWithValue(true),
+          authRepositoryProvider.overrideWithValue(auth),
+          profileRepositoryProvider
+              .overrideWithValue(FakeProfileRepository(_activeCollector)),
+        ];
+
+    testWidgets('shows check-inbox state and verifies the 6-digit code',
+        (tester) async {
+      final auth = FakeAuthRepository(email: 'new@example.com');
+      await tester.pumpWidget(
+        _wrap(
+          const VerifyEmailScreen(email: 'new@example.com'),
+          otpOverrides(auth),
         ),
       );
       await tester.pump();
@@ -147,11 +258,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           const VerifyEmailScreen(email: 'new@example.com'),
-          [
-            authRepositoryProvider.overrideWithValue(auth),
-            profileRepositoryProvider
-                .overrideWithValue(FakeProfileRepository(_activeCollector)),
-          ],
+          otpOverrides(auth),
         ),
       );
       await tester.pump();
@@ -180,11 +287,7 @@ void main() {
       await tester.pumpWidget(
         _wrap(
           const VerifyEmailScreen(email: 'new@example.com'),
-          [
-            authRepositoryProvider.overrideWithValue(auth),
-            profileRepositoryProvider
-                .overrideWithValue(FakeProfileRepository(_activeCollector)),
-          ],
+          otpOverrides(auth),
         ),
       );
       await tester.pump();
@@ -200,6 +303,87 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('ForgotPasswordScreen', () {
+    testWidgets('link-first default sends a reset link and shows inbox steps',
+        (tester) async {
+      final auth = FakeAuthRepository(email: 'reset@example.com');
+      await tester.pumpWidget(
+        _wrap(
+          const ForgotPasswordScreen(),
+          [
+            authRepositoryProvider.overrideWithValue(auth),
+            profileRepositoryProvider
+                .overrideWithValue(FakeProfileRepository(null)),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Reset your password'), findsOneWidget);
+      expect(find.text('Send reset link'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'reset@example.com');
+      await tester.tap(find.text('Send reset link'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(auth.calls, contains('requestPasswordReset:reset@example.com'));
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(
+        find.text(
+          'We sent a password reset link to reset@example.com. Open it on this phone to choose a new password.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Resend email in'), findsOneWidget);
+      expect(find.text('6-digit reset code'), findsNothing);
+      expect(find.text('Verify code'), findsNothing);
+
+      await tester.tap(find.text('Use a different email'));
+      await tester.pump();
+      expect(find.text('Reset your password'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('code mode keeps the recovery code step', (tester) async {
+      final auth = FakeAuthRepository(email: 'reset@example.com');
+      await tester.pumpWidget(
+        _wrap(
+          const ForgotPasswordScreen(),
+          [
+            emailOtpEnabledProvider.overrideWithValue(true),
+            authRepositoryProvider.overrideWithValue(auth),
+            profileRepositoryProvider
+                .overrideWithValue(FakeProfileRepository(null)),
+          ],
+        ),
+      );
+      await tester.pump();
+
+      await tester.enterText(find.byType(TextField), 'reset@example.com');
+      await tester.tap(find.text('Send reset code'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Enter reset code'), findsOneWidget);
+      expect(find.text('6-digit reset code'), findsOneWidget);
+      expect(find.textContaining('Resend code in'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '123');
+      await tester.tap(find.text('Verify code'));
+      await tester.pump();
+      expect(
+        find.text('Enter the 6-digit code from your email.'),
+        findsOneWidget,
+      );
+      expect(auth.calls,
+          isNot(contains('verifyRecoveryOtp:reset@example.com:123')));
+
       await tester.pumpWidget(const SizedBox());
     });
   });

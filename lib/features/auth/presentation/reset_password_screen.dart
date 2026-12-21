@@ -8,8 +8,9 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_widgets.dart';
 
-/// Final password-recovery step after OTP verification or a recovery deep
-/// link. The router keeps recovery sessions here until they finish or cancel.
+/// Final password-recovery step after a recovery deep link (default) or an
+/// optional recovery code. The router keeps recovery sessions here until they
+/// finish or cancel.
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key});
 

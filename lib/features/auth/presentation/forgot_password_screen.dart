@@ -12,7 +12,12 @@ import '../../../core/validators/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_widgets.dart';
 
-/// Password reset request and six-digit recovery code verification.
+/// Password reset request.
+///
+/// By default it sends a reset link that the user opens on this phone (the
+/// free-plan default template) and the recovery deep link opens the
+/// set-new-password screen. When [emailOtpEnabledProvider] is true it also
+/// accepts a 6-digit recovery code.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -27,7 +32,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   String? _emailError;
   String? _codeError;
   String? _formError;
-  bool _codeSent = false;
+  bool _emailSent = false;
   bool _busy = false;
 
   @override
@@ -37,7 +42,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _sendCode() async {
+  Future<void> _sendReset() async {
     final emailError = Validators.email(_email.text);
     setState(() {
       _emailError = emailError;
@@ -53,7 +58,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() {
       _busy = false;
       if (failure == null) {
-        _codeSent = true;
+        _emailSent = true;
       } else {
         _formError = failure.message;
       }
@@ -93,24 +98,32 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    final otpEnabled = ref.watch(emailOtpEnabledProvider);
+    final email = _email.text.trim();
 
     return PaperScaffold(
       child: ListView(
         padding: const EdgeInsets.symmetric(vertical: 32),
         children: [
           Text(
-            _codeSent ? 'Enter reset code' : 'Reset your password',
+            _emailSent
+                ? (otpEnabled ? 'Enter reset code' : 'Check your inbox')
+                : 'Reset your password',
             style: AppTypography.h1.copyWith(color: colors.ink),
           ),
           const SizedBox(height: AppTokens.space8),
           Text(
-            _codeSent
-                ? 'Enter the 6-digit code we sent to ${_email.text.trim()}, then choose a new password.'
-                : 'Enter the email on your account and we will send a 6-digit reset code.',
+            _emailSent
+                ? (otpEnabled
+                    ? 'Enter the 6-digit code we sent to $email, then choose a new password.'
+                    : 'We sent a password reset link to $email. Open it on this phone to choose a new password.')
+                : (otpEnabled
+                    ? 'Enter the email on your account and we will send a 6-digit reset code.'
+                    : 'Enter the email on your account and we will send a password reset link.'),
             style: AppTypography.body.copyWith(color: colors.inkSoft),
           ),
           const SizedBox(height: AppTokens.space24),
-          if (!_codeSent) ...[
+          if (!_emailSent) ...[
             AppTextField(
               label: 'Email',
               controller: _email,
@@ -125,11 +138,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             ],
             const SizedBox(height: AppTokens.space24),
             PrimaryButton(
-              label: 'Send reset code',
+              label: otpEnabled ? 'Send reset code' : 'Send reset link',
               loading: _busy,
-              onPressed: _busy ? null : _sendCode,
+              onPressed: _busy ? null : _sendReset,
             ),
-          ] else ...[
+          ] else if (otpEnabled) ...[
             AppTextField(
               label: '6-digit reset code',
               controller: _code,
@@ -153,14 +166,28 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             ResendCodeButton(onResend: _resend),
             const SizedBox(height: AppTokens.space8),
             TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => setState(() {
-                        _codeSent = false;
-                        _code.clear();
-                        _formError = null;
-                        _codeError = null;
-                      }),
+              onPressed: _busy ? null : _resetForm,
+              child: const Text('Use a different email'),
+            ),
+          ] else ...[
+            if (_formError != null) ...[
+              AuthErrorBanner(message: _formError!),
+              const SizedBox(height: AppTokens.space12),
+            ],
+            ResendCodeButton(
+              onResend: _resend,
+              label: 'Resend email',
+              successMessage:
+                  'A new password reset email is on its way. Check your inbox.',
+            ),
+            const SizedBox(height: AppTokens.space16),
+            const InfoNote(
+              text:
+                  'Open the link in the email on this phone. It returns to SmartKabari and opens the screen to choose a new password.',
+            ),
+            const SizedBox(height: AppTokens.space8),
+            TextButton(
+              onPressed: _busy ? null : _resetForm,
               child: const Text('Use a different email'),
             ),
           ],
@@ -172,5 +199,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ],
       ),
     );
+  }
+
+  void _resetForm() {
+    setState(() {
+      _emailSent = false;
+      _code.clear();
+      _formError = null;
+      _codeError = null;
+    });
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/auth_config.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
 import '../../../domain/enums.dart';
@@ -7,6 +8,11 @@ import '../../../domain/models/profile.dart';
 
 final authControllerProvider =
     AsyncNotifierProvider<AuthController, Profile?>(AuthController.new);
+
+/// Whether email confirmation/recovery also delivers a 6-digit code that can
+/// be typed in the app. False by default (free-plan link-only templates).
+final emailOtpEnabledProvider =
+    Provider<bool>((ref) => AuthConfig.emailOtpEnabled);
 
 /// Busy flag for sign-in/sign-up form submissions. Kept separate from
 /// [authControllerProvider] so a failed attempt never replaces the router.

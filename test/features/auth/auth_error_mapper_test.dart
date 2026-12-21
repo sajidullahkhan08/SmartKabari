@@ -35,11 +35,11 @@ void main() {
       expect(
         mapAuthError(const AuthException('x', code: 'email_not_confirmed'))
             .message,
-        "Your email isn't verified yet. Enter the code from your inbox or resend the email.",
+        "Your email isn't verified yet. Open the link in your inbox or resend the email.",
       );
       expect(
         mapAuthError(const AuthException('x', code: 'otp_expired')).message,
-        'That code is incorrect or has expired. Check the digits or request a new code.',
+        'That link has expired or was already used. Request a new email and try again.',
       );
       expect(
         mapAuthError(

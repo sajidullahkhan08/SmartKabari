@@ -1,0 +1,13 @@
+# Copy to android/key.properties (git-ignored) to sign release builds with
+# your own upload key. Without this file, release builds fall back to the
+# debug signing key so local release testing still works.
+#
+# Generate a key once and back it up somewhere safe:
+#   keytool -genkeypair -v -keystore android/app/upload-keystore.jks ^
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+#
+# storeFile is resolved relative to the android/ directory.
+storePassword=replace-with-your-store-password
+keyPassword=replace-with-your-key-password
+keyAlias=upload
+storeFile=app/upload-keystore.jks
