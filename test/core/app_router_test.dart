@@ -158,13 +158,13 @@ void main() {
 
     await tester.tap(tab('Rates'));
     await tester.pumpAndSettle();
-    expect(find.text('Materials'), findsOneWidget);
+    expect(find.text('Scrap rates'), findsOneWidget);
     expect(app.router.state.matchedLocation, AppRoutes.catalog);
     expect(tester.widget<LedgerTabBar>(find.byType(LedgerTabBar)).index, 1);
 
     await tester.tap(tab('Pickups'));
     await tester.pumpAndSettle();
-    expect(find.text('PICKUP LEDGER'), findsOneWidget);
+    expect(find.text('Your pickups'), findsOneWidget);
     expect(app.router.state.matchedLocation, AppRoutes.pickups);
 
     await tester.tap(tab('Profile'));
@@ -192,7 +192,7 @@ void main() {
 
     expect(app.router.state.matchedLocation, AppRoutes.signup);
     expect(app.router.state.uri.queryParameters['role'], 'customer');
-    expect(find.text('Create an account'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
     expect(
       app.container.read(settingsControllerProvider).welcomeSeen,
       isTrue,
@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.router.state.matchedLocation, AppRoutes.collectorJobs);
-    expect(find.text('Open pickups'), findsOneWidget);
+    expect(find.text('Jobs near you'), findsOneWidget);
     expect(
       app.container.read(settingsControllerProvider).collectorWalkthroughSeen,
       isTrue,
@@ -321,7 +321,7 @@ void main() {
 
     await tester.tap(tab('Earnings'));
     await tester.pumpAndSettle();
-    expect(find.text('LEDGER'), findsOneWidget);
+    expect(find.text('Your earnings'), findsOneWidget);
     expect(app.router.state.matchedLocation, AppRoutes.collectorEarnings);
 
     await tester.tap(tab('Profile'));
@@ -331,7 +331,7 @@ void main() {
 
     await tester.tap(tab('Jobs'));
     await tester.pumpAndSettle();
-    expect(find.text('Open pickups'), findsOneWidget);
+    expect(find.text('Jobs near you'), findsOneWidget);
     expect(app.router.state.matchedLocation, AppRoutes.collectorJobs);
   });
 }

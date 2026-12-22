@@ -9,7 +9,6 @@ import '../../../core/formatting/status_steps.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/formatting/dates.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
@@ -91,12 +90,12 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(
-            kicker: 'PICKUP LEDGER',
-            title: 'Pickups',
-            trailing: NotificationBell(),
+          const PageHeader(
+            kicker: 'PICKUPS',
+            title: 'Your pickups',
+            action: NotificationBell(),
+            bottomGap: AppTokens.space12,
           ),
-          const SizedBox(height: AppTokens.space8),
           AppTextField(
             label: 'Search by slip number',
             controller: _searchController,
@@ -112,9 +111,14 @@ class _PickupsScreenState extends ConsumerState<PickupsScreen>
             ),
           ],
           const SizedBox(height: AppTokens.space8),
-          _PickupsTabs(
-            index: _tab,
-            onSelected: (index) => setState(() => _tab = index),
+          SegmentedControl<int>(
+            semanticLabel: 'Pickup tabs',
+            value: _tab,
+            options: const [
+              (value: 0, label: 'Active'),
+              (value: 1, label: 'Completed'),
+            ],
+            onChanged: (index) => setState(() => _tab = index),
           ),
           const SizedBox(height: AppTokens.space12),
           Expanded(
@@ -237,67 +241,6 @@ class _UpcomingBanner extends StatelessWidget {
       message:
           'Next pickup: ${Dates.formatPickup(booking.pickupDate, booking.slot)} '
           '· ${bookingStatusLabel(booking.status)}. ${customerNextStep(booking.status)}',
-    );
-  }
-}
-
-class _PickupsTabs extends StatelessWidget {
-  const _PickupsTabs({required this.index, required this.onSelected});
-
-  final int index;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    const labels = ['Active', 'Completed'];
-
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.rule)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: i == index,
-                label: labels[i],
-                child: InkWell(
-                  onTap: () => onSelected(i),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppTokens.space12,
-                          ),
-                          child: Text(
-                            labels[i],
-                            style: AppTypography.bodyStrong.copyWith(
-                              color: i == index ? colors.ink : colors.inkSoft,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          height: 2,
-                          width: double.infinity,
-                          child: i == index
-                              ? ColoredBox(color: colors.moss)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

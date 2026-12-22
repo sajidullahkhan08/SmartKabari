@@ -71,8 +71,11 @@ class _CollectorEarningsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(kicker: 'LEDGER', title: 'Earnings'),
-          const SizedBox(height: AppTokens.space12),
+          const PageHeader(
+            kicker: 'EARNINGS',
+            title: 'Your earnings',
+            bottomGap: AppTokens.space16,
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
@@ -128,6 +131,11 @@ class _CollectorEarningsScreenState
     final activeTotal = _period == EarningsPeriod.all && query.isEmpty
         ? earnings.totalPaisa
         : visible.fold<int>(0, (sum, entry) => sum + entry.amountPaisa);
+    // The hero card already shows the all-time total; only repeat the amount
+    // when the visible selection differs from it.
+    final showPeriodAmount = _period != EarningsPeriod.all || query.isNotEmpty;
+    final periodName =
+        _period == EarningsPeriod.all ? 'All time' : _period.label;
 
     final groups = <DateTime, List<EarningsEntry>>{};
     for (final entry in visible) {
@@ -139,7 +147,7 @@ class _CollectorEarningsScreenState
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: AppTokens.space24),
       children: [
-        _SummaryCards(entries: earnings.entries, now: now),
+        _HeroCard(earnings: earnings, now: now),
         const SizedBox(height: AppTokens.space16),
         SegmentedControl<EarningsPeriod>(
           semanticLabel: 'Earnings period',
@@ -153,16 +161,26 @@ class _CollectorEarningsScreenState
         const SizedBox(height: AppTokens.space12),
         Semantics(
           liveRegion: true,
-          label:
-              '${_period == EarningsPeriod.all ? 'All time' : _period.label} '
-              'earnings ${Money.format(activeTotal)}',
+          label: '$periodName earnings ${Money.format(activeTotal)}',
           excludeSemantics: true,
-          child: MoneyText(paisa: activeTotal, style: MoneyStyle.hero),
-        ),
-        const SizedBox(height: AppTokens.space4),
-        Text(
-          '${visible.length} completed pickups',
-          style: AppTypography.caption.copyWith(color: colors.inkSoft),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showPeriodAmount) ...[
+                Text(
+                  periodName,
+                  style: AppTypography.label.copyWith(color: colors.moss),
+                ),
+                const SizedBox(height: 2),
+                MoneyText(paisa: activeTotal),
+                const SizedBox(height: 2),
+              ],
+              Text(
+                '${visible.length} completed pickups',
+                style: AppTypography.caption.copyWith(color: colors.inkSoft),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppTokens.space12),
         AppTextField(
@@ -171,12 +189,10 @@ class _CollectorEarningsScreenState
           textInputAction: TextInputAction.search,
           onChanged: (value) => setState(() => _query = value.trim()),
         ),
-        const SizedBox(height: AppTokens.space12),
-        const PerforatedDivider(),
-        const SizedBox(height: AppTokens.space8),
+        const SizedBox(height: AppTokens.space4),
         if (visible.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: AppTokens.space16),
+            padding: const EdgeInsets.only(top: AppTokens.space12),
             child: EmptyState(
               icon: Icons.search,
               title: 'No earnings match this view',
@@ -195,35 +211,53 @@ class _CollectorEarningsScreenState
           for (final day in groupKeys) ...[
             Padding(
               padding: const EdgeInsets.only(
-                top: AppTokens.space8,
-                bottom: AppTokens.space4,
+                top: AppTokens.space16,
+                bottom: AppTokens.space8,
               ),
               child: Text(
                 Dates.formatDate(day),
-                style: AppTypography.label.copyWith(color: colors.ochreInk),
+                style: AppTypography.label.copyWith(color: colors.moss),
               ),
             ),
-            for (final entry in groups[day]!) _EntryRow(entry: entry),
+            AppCard(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.space16,
+                vertical: AppTokens.space4,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < groups[day]!.length; i++) ...[
+                    if (i > 0) const PerforatedDivider(),
+                    _EntryRow(entry: groups[day]![i]),
+                  ],
+                ],
+              ),
+            ),
           ],
       ],
     );
   }
 }
 
-class _SummaryCards extends StatelessWidget {
-  const _SummaryCards({required this.entries, required this.now});
-  final List<EarningsEntry> entries;
+/// One hero card: the all-time total plus the Today / This week / This month
+/// stat strip.
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.earnings, required this.now});
+  final CollectorEarnings earnings;
   final DateTime now;
 
-  int _sumWhere(bool Function(DateTime paidAt) test) => entries
+  int _sumWhere(bool Function(DateTime paidAt) test) => earnings.entries
       .where((entry) => test(entry.paidAt))
       .fold(0, (sum, entry) => sum + entry.amountPaisa);
 
   int _countWhere(bool Function(DateTime paidAt) test) =>
-      entries.where((entry) => test(entry.paidAt)).length;
+      earnings.entries.where((entry) => test(entry.paidAt)).length;
 
   @override
   Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final today = DateUtils.dateOnly(now);
     final monday = today.subtract(Duration(days: today.weekday - 1));
     bool isToday(DateTime d) => DateUtils.dateOnly(d) == today;
@@ -233,7 +267,8 @@ class _SummaryCards extends StatelessWidget {
     }
 
     bool isMonth(DateTime d) => d.year == today.year && d.month == today.month;
-    final cards = [
+
+    final stats = [
       (
         label: 'Today',
         amount: _sumWhere(isToday),
@@ -250,64 +285,70 @@ class _SummaryCards extends StatelessWidget {
         count: _countWhere(isMonth),
       ),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth >= 520
-            ? (constraints.maxWidth - AppTokens.space16) / 3
-            : constraints.maxWidth;
-        return Wrap(
-          spacing: AppTokens.space8,
-          runSpacing: AppTokens.space8,
-          children: [
-            for (final card in cards)
-              SizedBox(
-                width: width,
-                child: _SummaryCard(
-                  label: card.label,
-                  amount: card.amount,
-                  count: card.count,
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
+    final count = earnings.entries.length;
 
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.label,
-    required this.amount,
-    required this.count,
-  });
-
-  final String label;
-  final int amount;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(AppTokens.space20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            label,
-            style: AppTypography.label.copyWith(color: colors.inkSoft),
+            'TOTAL EARNED',
+            style: AppTypography.label.copyWith(color: colors.moss),
+          ),
+          const SizedBox(height: AppTokens.space4),
+          Semantics(
+            label: 'Total earned ${Money.format(earnings.totalPaisa)}',
+            excludeSemantics: true,
+            child: MoneyText(
+              paisa: earnings.totalPaisa,
+              style: MoneyStyle.hero,
+            ),
           ),
           const SizedBox(height: AppTokens.space4),
           Text(
-            '${Money.format(amount)} · $count ${count == 1 ? 'pickup' : 'pickups'}',
-            style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+            'From $count completed ${count == 1 ? 'pickup' : 'pickups'}',
+            style: AppTypography.caption.copyWith(color: colors.inkMuted),
+          ),
+          const SizedBox(height: AppTokens.space16),
+          const PerforatedDivider(),
+          const SizedBox(height: AppTokens.space12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: AppTokens.space8),
+                Expanded(
+                  child: Semantics(
+                    label: '${stats[i].label} total '
+                        '${Money.format(stats[i].amount)} from '
+                        '${stats[i].count} '
+                        '${stats[i].count == 1 ? 'pickup' : 'pickups'}',
+                    excludeSemantics: true,
+                    child: Column(
+                      children: [
+                        Text(
+                          stats[i].label,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.caption.copyWith(
+                            color: colors.inkSoft,
+                          ),
+                        ),
+                        const SizedBox(height: AppTokens.space4),
+                        Text(
+                          Money.format(stats[i].amount),
+                          textAlign: TextAlign.center,
+                          style: AppTypography.money.copyWith(
+                            color: colors.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

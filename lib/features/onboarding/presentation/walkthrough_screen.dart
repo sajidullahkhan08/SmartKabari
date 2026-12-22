@@ -26,9 +26,10 @@ const _customerSteps = [
   ),
   _Step(
     Icons.edit_calendar_outlined,
-    'Book a two-hour window',
-    'Estimate the weights, pick an address and a date within the next 14 days. '
-        'You can change the items right up to submission.',
+    'Book a 3-hour window',
+    'Estimate the weights, pick an address and a date within the next 14 days, '
+        'then choose a pickup slot: 9 am\u201312 pm, 12\u20133 pm or '
+        '3\u20136 pm. You can change the items right up to submission.',
   ),
   _Step(
     Icons.scale_outlined,
@@ -133,7 +134,16 @@ class _WalkthroughScreenState extends ConsumerState<WalkthroughScreen> {
     AppHaptics.tap();
     _pageController.nextPage(
       duration: motionDuration(context, const Duration(milliseconds: 260)),
-      curve: Curves.easeOutCubic,
+      curve: AppTokens.curveEnter,
+    );
+  }
+
+  void _back() {
+    if (_index <= 0) return;
+    AppHaptics.tap();
+    _pageController.previousPage(
+      duration: motionDuration(context, const Duration(milliseconds: 260)),
+      curve: AppTokens.curveEnter,
     );
   }
 
@@ -148,25 +158,15 @@ class _WalkthroughScreenState extends ConsumerState<WalkthroughScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: AppTokens.space8),
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _role == UserRole.collector
-                          ? 'HOW IT WORKS \u00b7 KABARIWALA'
-                          : 'HOW IT WORKS \u00b7 CUSTOMER',
-                      style:
-                          AppTypography.label.copyWith(color: colors.ochreInk),
-                    ),
-                    const SizedBox(height: AppTokens.space4),
-                    Text(
-                      'SmartKabari in four steps',
-                      style: AppTypography.h2.copyWith(color: colors.ink),
-                    ),
-                  ],
+                child: Text(
+                  _role == UserRole.collector
+                      ? 'HOW IT WORKS \u00b7 KABARIWALA'
+                      : 'HOW IT WORKS \u00b7 CUSTOMER',
+                  style: AppTypography.label.copyWith(color: colors.moss),
                 ),
               ),
               TextButton(
@@ -179,14 +179,15 @@ class _WalkthroughScreenState extends ConsumerState<WalkthroughScreen> {
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.space16),
           Expanded(
             child: PageView.builder(
               controller: _pageController,
               itemCount: steps.length,
               onPageChanged: (index) => setState(() => _index = index),
-              itemBuilder: (context, index) =>
-                  _StepCard(step: steps[index], number: index + 1),
+              itemBuilder: (context, index) => _StepSlide(
+                step: steps[index],
+                number: index + 1,
+              ),
             ),
           ),
           const SizedBox(height: AppTokens.space12),
@@ -208,71 +209,94 @@ class _WalkthroughScreenState extends ConsumerState<WalkthroughScreen> {
                     height: 8,
                     width: i == _index ? 24 : 8,
                     decoration: BoxDecoration(
-                      color: i == _index ? colors.moss : colors.ruleStrong,
+                      color: i == _index ? colors.lime : colors.rule,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: AppTokens.space16),
-          PrimaryButton(
-            label: isLast ? 'Get started' : 'Next',
-            onPressed: _next,
-          ),
-          if (!isLast)
-            TextButton(
-              onPressed: _finish,
-              style: TextButton.styleFrom(
-                foregroundColor: colors.inkSoft,
-                minimumSize: const Size(48, 48),
-              ),
-              child: const Text('Skip walkthrough'),
+          const SizedBox(height: AppTokens.space20),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_index > 0) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _back,
+                      child: const Text('Back'),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space12),
+                ],
+                Expanded(
+                  flex: _index > 0 ? 2 : 1,
+                  child: PrimaryButton(
+                    label: isLast ? 'Get started' : 'Next',
+                    expand: true,
+                    onPressed: _next,
+                  ),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: AppTokens.space12),
         ],
       ),
     );
   }
 }
 
-class _StepCard extends StatelessWidget {
-  const _StepCard({required this.step, required this.number});
+class _StepSlide extends StatelessWidget {
+  const _StepSlide({required this.step, required this.number});
 
   final _Step step;
+
+  /// 1-based step number, kept for semantics/debugging.
   final int number;
 
   @override
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return WeighSlipCard(
-      slipNo: 'STEP 0$number',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: colors.ochreSoft,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.ochre),
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 96,
+              height: 96,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.mossSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                step.icon,
+                size: 40,
+                color: colors.moss,
+              ),
             ),
-            child: Icon(step.icon, size: 36, color: colors.ochreInk),
-          ),
-          const SizedBox(height: AppTokens.space24),
-          Text(
-            step.title,
-            style: AppTypography.h1.copyWith(color: colors.ink),
-          ),
-          const SizedBox(height: AppTokens.space12),
-          Text(
-            step.body,
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-        ],
+            const SizedBox(height: AppTokens.space24),
+            Text(
+              step.title,
+              textAlign: TextAlign.center,
+              style: AppTypography.h1.copyWith(color: colors.ink),
+            ),
+            const SizedBox(height: AppTokens.space12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Text(
+                step.body,
+                textAlign: TextAlign.center,
+                style: AppTypography.body.copyWith(color: colors.inkSoft),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

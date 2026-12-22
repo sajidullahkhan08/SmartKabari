@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smartkabari/core/di/providers.dart';
 import 'package:smartkabari/core/error/app_failure.dart';
+import 'package:smartkabari/core/formatting/dates.dart';
 import 'package:smartkabari/core/theme/app_theme.dart';
 import 'package:smartkabari/domain/enums.dart';
 import 'package:smartkabari/domain/models/app_notification.dart';
@@ -134,9 +135,13 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    final now = DateTime.now();
+    final earlierDay = DateTime(now.year, now.month, now.day)
+        .subtract(const Duration(days: 3));
+    final earlierLabel = Dates.formatDate(earlierDay).toUpperCase();
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('YESTERDAY'), findsOneWidget);
-    expect(find.text('EARLIER'), findsOneWidget);
+    expect(find.text(earlierLabel), findsOneWidget);
     expect(find.text('Kabariwala assigned'), findsOneWidget);
     expect(find.text('Pickup completed'), findsOneWidget);
     expect(find.text('Support replied'), findsOneWidget);

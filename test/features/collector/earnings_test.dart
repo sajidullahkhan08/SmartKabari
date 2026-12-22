@@ -96,12 +96,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.calls, ['fetchMyEarnings']);
-    expect(find.text('Earnings'), findsOneWidget);
+    expect(find.text('Your earnings'), findsOneWidget);
     expect(
       earnings.entries.fold<int>(0, (sum, e) => sum + e.amountPaisa),
       earnings.totalPaisa,
     );
-    expect(find.text('Rs 1,578.50'), findsOneWidget);
+    // Hero total; the This month stat may show the same figure.
+    expect(find.text('Rs 1,578.50'), findsWidgets);
+    expect(find.text('From 2 completed pickups'), findsOneWidget);
     expect(find.text('2 completed pickups'), findsOneWidget);
   });
 
@@ -142,7 +144,8 @@ void main() {
     repo.failure = null;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.text('Rs 1,578.50'), findsOneWidget);
+    expect(find.text('Rs 1,578.50'), findsWidgets);
+    expect(find.text('From 2 completed pickups'), findsOneWidget);
   });
 
   testWidgets('summary cards total today, this week and this month',
@@ -154,10 +157,13 @@ void main() {
     await tester.pumpWidget(_app(repo));
     await tester.pumpAndSettle();
 
+    // Three stat columns inside the hero card, plus the Today period segment.
     expect(find.text('Today'), findsNWidgets(2));
     expect(find.text('This week'), findsOneWidget);
     expect(find.text('This month'), findsOneWidget);
-    expect(find.text('Rs 100 · 1 pickup'), findsNWidgets(3));
+    // Each of the three stat columns shows Rs 100, and SK-TODAY's row does too.
+    expect(find.text('Rs 100'), findsNWidgets(4));
+    expect(find.text('From 2 completed pickups'), findsOneWidget);
     expect(find.text('2 completed pickups'), findsOneWidget);
     expect(find.textContaining('SK-TODAY'), findsOneWidget);
     expect(find.textContaining('SK-OLD'), findsOneWidget);
@@ -283,7 +289,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Earnings'), findsOneWidget);
+    expect(find.text('Your earnings'), findsOneWidget);
   });
 
   testWidgets('earnings ledger fits at 200% text scale', (tester) async {

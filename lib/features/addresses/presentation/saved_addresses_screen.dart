@@ -60,141 +60,139 @@ class SavedAddressesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final addresses = ref.watch(savedAddressesProvider);
 
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     return PaperScaffold(
-      appBar: AppBar(
-        title: const Text('Saved addresses'),
-        actions: [
-          IconButton(
-            tooltip: 'Add address',
-            onPressed: () => _edit(context, ref),
-            icon: const Icon(Icons.add),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: 'ADDRESSES',
+            title: 'Saved addresses',
+            onBack: () => Navigator.of(context).maybePop(),
+            bottomGap: AppTokens.space16,
+            action: IconButton(
+              tooltip: 'Add address',
+              onPressed: () => _edit(context, ref),
+              icon: Icon(Icons.add, color: colors.ink),
+            ),
           ),
-        ],
-      ),
-      child: addresses.when(
-        loading: () => ListView(
-          children: const [
-            SkeletonCard(lines: 3),
-            SizedBox(height: AppTokens.space12),
-            SkeletonCard(lines: 3),
-          ],
-        ),
-        error: (error, _) => ErrorState(
-          failure: error is AppFailure
-              ? error
-              : const AppFailure(
-                  code: 'ADDRESSES',
-                  message: 'We could not load your saved addresses.',
-                  isRetryable: true,
-                ),
-          onRetry: () => ref.invalidate(savedAddressesProvider),
-        ),
-        data: (list) {
-          if (list.isEmpty) {
-            return EmptyState(
-              icon: Icons.bookmark_border,
-              title: 'No saved addresses',
-              message:
-                  'Save your home or shop address once and reuse it when booking a pickup.',
-              actionLabel: 'Add address',
-              onAction: () => _edit(context, ref),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(savedAddressesProvider.notifier).refresh(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: AppTokens.space24),
-              children: [
-                for (final address in list)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppTokens.space12),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppTokens.space16,
-                        AppTokens.space12,
-                        AppTokens.space4,
-                        AppTokens.space12,
+          Expanded(
+            child: addresses.when(
+              loading: () => ListView(
+                children: const [
+                  SkeletonCard(lines: 3),
+                  SizedBox(height: AppTokens.space12),
+                  SkeletonCard(lines: 3),
+                ],
+              ),
+              error: (error, _) => ErrorState(
+                failure: error is AppFailure
+                    ? error
+                    : const AppFailure(
+                        code: 'ADDRESSES',
+                        message: 'We could not load your saved addresses.',
+                        isRetryable: true,
                       ),
-                      decoration: BoxDecoration(
-                        color: (Theme.of(context).extension<KraftColors>() ??
-                                KraftColors.light)
-                            .paperRaised,
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                        border: Border.all(
-                          color: (Theme.of(context).extension<KraftColors>() ??
-                                  KraftColors.light)
-                              .rule,
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
+                onRetry: () => ref.invalidate(savedAddressesProvider),
+              ),
+              data: (list) {
+                if (list.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.bookmark_border,
+                    title: 'No saved addresses',
+                    message:
+                        'Save your home or shop address once and reuse it when booking a pickup.',
+                    actionLabel: 'Add address',
+                    onAction: () => _edit(context, ref),
+                  );
+                }
+                return RefreshIndicator(
+                  onRefresh: () =>
+                      ref.read(savedAddressesProvider.notifier).refresh(),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: AppTokens.space24),
+                    children: [
+                      for (final address in list)
+                        Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: AppTokens.space12),
+                          child: AppCard(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppTokens.space16,
+                              AppTokens.space12,
+                              AppTokens.space4,
+                              AppTokens.space12,
+                            ),
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  address.label,
-                                  style: AppTypography.title
-                                      .copyWith(color: _ink(context)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        address.label,
+                                        style: AppTypography.title
+                                            .copyWith(color: colors.ink),
+                                      ),
+                                      const SizedBox(height: AppTokens.space4),
+                                      Text(
+                                        address.addressLine,
+                                        style: AppTypography.body
+                                            .copyWith(color: colors.inkSoft),
+                                      ),
+                                      const SizedBox(height: AppTokens.space4),
+                                      Text(
+                                        '${address.area} \u00b7 ${address.city}',
+                                        style: AppTypography.caption.copyWith(
+                                          color: colors.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(height: AppTokens.space4),
-                                Text(
-                                  address.addressLine,
-                                  style: AppTypography.body
-                                      .copyWith(color: _inkSoft(context)),
+                                IconButton(
+                                  tooltip: 'Edit ${address.label}',
+                                  onPressed: () =>
+                                      _edit(context, ref, existing: address),
+                                  icon: Icon(
+                                    Icons.edit_outlined,
+                                    color: colors.ink,
+                                  ),
                                 ),
-                                const SizedBox(height: AppTokens.space4),
-                                Text(
-                                  '${address.area} \u00b7 ${address.city}',
-                                  style: AppTypography.caption.copyWith(
-                                    color: _inkSoft(context),
+                                IconButton(
+                                  tooltip: 'Delete ${address.label}',
+                                  onPressed: () =>
+                                      _delete(context, ref, address),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: colors.inkSoft,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          IconButton(
-                            tooltip: 'Edit ${address.label}',
-                            onPressed: () =>
-                                _edit(context, ref, existing: address),
-                            icon:
-                                Icon(Icons.edit_outlined, color: _ink(context)),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete ${address.label}',
-                            onPressed: () => _delete(context, ref, address),
-                            icon: Icon(
-                              Icons.delete_outline,
-                              color: _inkSoft(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      if (list.length < 10)
+                        SecondaryButton(
+                          label: 'Add address',
+                          icon: Icons.add,
+                          onPressed: () => _edit(context, ref),
+                        ),
+                    ],
                   ),
-                if (list.length < 10)
-                  SecondaryButton(
-                    label: 'Add address',
-                    icon: Icons.add,
-                    onPressed: () => _edit(context, ref),
-                  ),
-              ],
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 }
-
-Color _ink(BuildContext context) =>
-    (Theme.of(context).extension<KraftColors>() ?? KraftColors.light).ink;
-
-Color _inkSoft(BuildContext context) =>
-    (Theme.of(context).extension<KraftColors>() ?? KraftColors.light).inkSoft;
 
 class _AddressSheet extends ConsumerStatefulWidget {
   const _AddressSheet({this.existing});
@@ -231,7 +229,9 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
     final lineError = Validators.address(line)
         ? null
         : 'Enter the street address and house or shop number.';
-    final areaError = _area == null ? 'Choose your area.' : null;
+    final areaError = _area == null || _area!.trim().isEmpty
+        ? 'Choose your area.'
+        : Validators.areaError(_area);
     setState(() {
       _labelError = labelError;
       _lineError = lineError;
@@ -323,17 +323,26 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
               StatusBanner(message: _formError!, tone: BannerTone.error),
             ],
             const SizedBox(height: AppTokens.space16),
-            PrimaryButton(
-              label:
-                  widget.existing == null ? 'Save address' : 'Update address',
-              loading: _saving,
-              onPressed: _saving ? null : _submit,
-            ),
-            const SizedBox(height: AppTokens.space8),
-            SecondaryButton(
-              label: 'Cancel',
-              onPressed:
-                  _saving ? null : () => Navigator.of(context).pop(false),
+            Row(
+              children: [
+                Expanded(
+                  child: PrimaryButton(
+                    label: widget.existing == null
+                        ? 'Save address'
+                        : 'Update address',
+                    loading: _saving,
+                    onPressed: _saving ? null : _submit,
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'Cancel',
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(false),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -343,4 +352,4 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
 }
 
 /// Used in tests to verify area options stay in sync with the shared list.
-const savedAddressAreas = Areas.all;
+final savedAddressAreas = Areas.all;

@@ -13,7 +13,6 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/models/admin_models.dart';
-import '../../auth/presentation/auth_widgets.dart';
 
 enum _AdminTab {
   pending('Pending', AccountStatus.pending),
@@ -170,63 +169,38 @@ class _AdminConsoleState extends ConsumerState<_AdminConsole> {
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final profile = ref.watch(currentProfileProvider).valueOrNull;
     return PaperScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Back',
-                onPressed: () =>
-                    context.go(profile?.homeRoute ?? AppRoutes.customerHome),
-                icon: const Icon(Icons.arrow_back),
-              ),
-              const SizedBox(width: AppTokens.space4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ADMIN',
-                      style:
-                          AppTypography.label.copyWith(color: colors.ochreInk),
-                    ),
-                    Text(
-                      'Kabariwala review',
-                      style: AppTypography.h2.copyWith(color: colors.ink),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: _loading ? null : _reload,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
+          PageHeader(
+            kicker: 'ADMIN',
+            title: 'Kabariwala review',
+            onBack: () =>
+                context.go(profile?.homeRoute ?? AppRoutes.customerHome),
+            action: IconButton(
+              tooltip: 'Refresh',
+              onPressed: _loading ? null : _reload,
+              icon: const Icon(Icons.refresh),
+            ),
+            bottomGap: AppTokens.space16,
           ),
-          const SizedBox(height: AppTokens.space12),
-          Wrap(
-            spacing: AppTokens.space8,
-            runSpacing: AppTokens.space8,
-            children: [
+          SegmentedControl<_AdminTab>(
+            semanticLabel: 'Review queue',
+            dense: true,
+            value: _tab,
+            options: [
               for (final tab in _AdminTab.values)
-                ChoiceChip(
-                  label: Text(tab.label),
-                  selected: _tab == tab,
-                  onSelected: (_) => _selectTab(tab),
-                ),
+                (value: tab, label: tab.label),
             ],
+            onChanged: _selectTab,
           ),
           const SizedBox(height: AppTokens.space12),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _reload,
-              child: _buildBody(colors),
+              child: _buildBody(),
             ),
           ),
         ],
@@ -234,7 +208,7 @@ class _AdminConsoleState extends ConsumerState<_AdminConsole> {
     );
   }
 
-  Widget _buildBody(KraftColors colors) {
+  Widget _buildBody() {
     if (_loading && _collectors.isEmpty && _audit.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -247,11 +221,15 @@ class _AdminConsoleState extends ConsumerState<_AdminConsole> {
     if (_failure != null) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: AppTokens.space24),
         children: [
-          const SizedBox(height: AppTokens.space16),
-          AuthErrorBanner(message: _failure!.message),
-          const SizedBox(height: AppTokens.space16),
-          SecondaryButton(label: 'Try again', onPressed: _reload),
+          const SizedBox(height: AppTokens.space8),
+          StatusBanner(
+            tone: BannerTone.error,
+            message: _failure!.message,
+            actionLabel: 'Try again',
+            onAction: _reload,
+          ),
         ],
       );
     }
@@ -395,35 +373,42 @@ class _CollectorCard extends StatelessWidget {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final area = collector.area?.trim();
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              ProfileAvatar(
+                initials: initialsFor(collector.fullName),
+                size: 40,
+              ),
+              const SizedBox(width: AppTokens.space12),
               Expanded(
-                child: Text(
-                  collector.fullName,
-                  style: AppTypography.title.copyWith(color: colors.ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      collector.fullName,
+                      style: AppTypography.title.copyWith(color: colors.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      collector.email,
+                      style: AppTypography.body.copyWith(color: colors.inkSoft),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: AppTokens.space8),
-              _StatusChip(status: collector.accountStatus),
+              StampChip.account(
+                accountStatus: collector.accountStatus,
+                compact: true,
+              ),
             ],
           ),
-          const SizedBox(height: AppTokens.space4),
-          Text(
-            collector.email,
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space4),
+          const SizedBox(height: AppTokens.space8),
           Text(
             '${collector.phone} · ${collector.city}'
             '${area == null || area.isEmpty ? '' : ' · $area'}',
@@ -465,9 +450,9 @@ class _CollectorCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppTokens.space12),
-          switch (collector.accountStatus) {
-            AccountStatus.pending => Row(
-                children: [
+          Row(
+            children: switch (collector.accountStatus) {
+              AccountStatus.pending => [
                   Expanded(
                     child: SecondaryButton(
                       label: 'Reject',
@@ -488,51 +473,35 @@ class _CollectorCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            AccountStatus.active => SecondaryButton(
-                label: 'Suspend',
-                danger: true,
-                onPressed:
-                    busy ? null : () => onAction(AdminReviewAction.suspend),
-              ),
-            AccountStatus.suspended => SecondaryButton(
-                label: 'Reactivate',
-                icon: Icons.restart_alt,
-                onPressed:
-                    busy ? null : () => onAction(AdminReviewAction.reactivate),
-              ),
-          },
+              AccountStatus.active => [
+                  Expanded(
+                    child: SecondaryButton(
+                      label: 'Suspend',
+                      danger: true,
+                      onPressed: busy
+                          ? null
+                          : () => onAction(AdminReviewAction.suspend),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+              AccountStatus.suspended => [
+                  Expanded(
+                    child: PrimaryButton(
+                      label: 'Reactivate',
+                      icon: Icons.restart_alt,
+                      onPressed: busy
+                          ? null
+                          : () => onAction(AdminReviewAction.reactivate),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space8),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+            },
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-  final AccountStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    final color = switch (status) {
-      AccountStatus.pending => colors.ochreInk,
-      AccountStatus.active => colors.moss,
-      AccountStatus.suspended => colors.rust,
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.space8,
-        vertical: AppTokens.space4,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTokens.radiusXs),
-        border: Border.all(color: color),
-      ),
-      child: Text(
-        status.name.toUpperCase(),
-        style: AppTypography.label.copyWith(color: color, fontSize: 10),
       ),
     );
   }
@@ -570,13 +539,7 @@ class _AuditCard extends StatelessWidget {
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final when =
         DateFormat('d MMM y · HH:mm').format(entry.createdAt.toLocal());
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

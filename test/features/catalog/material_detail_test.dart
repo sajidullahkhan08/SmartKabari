@@ -97,7 +97,7 @@ void main() {
     await tester.pumpWidget(_app(repo));
     await tester.pumpAndSettle();
 
-    expect(find.text('PAPER'), findsOneWidget);
+    expect(find.text('PAPER & CARDBOARD'), findsOneWidget);
     expect(find.text('Newspaper'), findsOneWidget);
     expect(find.text('/kg'), findsOneWidget);
     expect(find.text('Reference price · updated 2 h ago'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Estimate with this'), findsOneWidget);
+    expect(find.text('Estimate value'), findsOneWidget);
     expect(find.text('Add to estimate'), findsOneWidget);
     expect(repo.calls, contains('fetchMaterial:m1'));
   });
@@ -174,8 +174,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('WHAT WE ACCEPT'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Estimate with this'));
-    await tester.tap(find.text('Estimate with this'));
+    await tester.ensureVisible(find.text('Estimate value'));
+    await tester.tap(find.text('Estimate value'));
     await tester.pumpAndSettle();
 
     expect(find.text('Estimate 1'), findsOneWidget);
@@ -214,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Materials'), findsOneWidget);
+    expect(find.text('Scrap rates'), findsOneWidget);
   });
 
   testWidgets('retryable failure shows the error and retries', (tester) async {
@@ -287,9 +287,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    await tester.ensureVisible(find.text('Estimate with this'));
+    await tester.ensureVisible(find.text('Estimate value'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Estimate with this'), findsOneWidget);
+    expect(find.text('Estimate value'), findsOneWidget);
   });
 }

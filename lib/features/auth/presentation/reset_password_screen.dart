@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/providers.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_widgets.dart';
 
@@ -68,63 +66,61 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-
-    return PaperScaffold(
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        children: [
-          Text(
-            'Choose a new password',
-            style: AppTypography.h1.copyWith(color: colors.ink),
+    return AuthScaffold(
+      title: 'Choose a new password',
+      subtitle:
+          'Use at least 8 characters. You will stay signed in after saving.',
+      footer: [
+        TextButton(
+          onPressed: _busy ? null : _cancel,
+          child: const Text('Cancel and sign out'),
+        ),
+      ],
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppTextField(
+                label: 'New password',
+                controller: _password,
+                error: _passwordError,
+                obscureText: _obscure,
+                helper: 'At least 8 characters.',
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newPassword],
+                suffix: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure ? Icons.visibility : Icons.visibility_off,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppTokens.space16),
+              AppTextField(
+                label: 'Confirm new password',
+                controller: _confirm,
+                error: _confirmError,
+                obscureText: _obscure,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+              ),
+              if (_formError != null) ...[
+                const SizedBox(height: AppTokens.space12),
+                AuthErrorBanner(message: _formError!),
+              ],
+              const SizedBox(height: AppTokens.space20),
+              PrimaryButton(
+                label: 'Save new password',
+                expand: true,
+                loading: _busy,
+                onPressed: _busy ? null : _save,
+              ),
+            ],
           ),
-          const SizedBox(height: AppTokens.space8),
-          Text(
-            'Use at least 8 characters. You will stay signed in after saving.',
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space24),
-          AppTextField(
-            label: 'New password',
-            controller: _password,
-            error: _passwordError,
-            obscureText: _obscure,
-            helper: 'At least 8 characters.',
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.newPassword],
-            suffix: IconButton(
-              tooltip: _obscure ? 'Show password' : 'Hide password',
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-            ),
-          ),
-          const SizedBox(height: AppTokens.space12),
-          AppTextField(
-            label: 'Confirm new password',
-            controller: _confirm,
-            error: _confirmError,
-            obscureText: _obscure,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.newPassword],
-          ),
-          if (_formError != null) ...[
-            const SizedBox(height: AppTokens.space12),
-            AuthErrorBanner(message: _formError!),
-          ],
-          const SizedBox(height: AppTokens.space24),
-          PrimaryButton(
-            label: 'Save new password',
-            loading: _busy,
-            onPressed: _busy ? null : _save,
-          ),
-          const SizedBox(height: AppTokens.space8),
-          TextButton(
-            onPressed: _busy ? null : _cancel,
-            child: const Text('Cancel and sign out'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -44,18 +44,27 @@ class _ItemRow extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Estimated ${Weight.formatGrams(item.estimatedGrams)}'),
-              if (actual != null) ...[
-                const SizedBox(width: 12),
-                Text('Actual ${Weight.formatGrams(actual)}'),
-              ],
-              const Spacer(),
-              if (item.lineTotalPaisa != null)
+              Expanded(
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                        'Estimated ${Weight.formatGrams(item.estimatedGrams)}'),
+                    if (actual != null)
+                      Text('Actual ${Weight.formatGrams(actual)}'),
+                  ],
+                ),
+              ),
+              if (item.lineTotalPaisa != null) ...[
+                const SizedBox(width: 8),
                 MoneyText(
                   paisa: item.lineTotalPaisa!,
                   style: MoneyStyle.mono,
                 ),
+              ],
             ],
           ),
         ],

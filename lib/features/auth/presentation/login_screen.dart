@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/validators/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_widgets.dart';
@@ -66,71 +64,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final loading = ref.watch(authActionProvider);
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
 
-    return PaperScaffold(
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 48),
-        children: [
-          Text('SmartKabari',
-              style: AppTypography.display.copyWith(color: colors.ink)),
-          const SizedBox(height: AppTokens.space8),
-          Text('Scrap pickup, weighed honestly.',
-              style: AppTypography.body.copyWith(color: colors.inkSoft)),
-          const SizedBox(height: AppTokens.space32),
-          AppTextField(
-            label: 'Email',
-            controller: _email,
-            error: _emailError,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
+    return AuthScaffold(
+      title: 'Welcome back',
+      subtitle: 'Sign in to see today’s rates and manage your pickups.',
+      footer: [
+        TextButton(
+          onPressed: loading ? null : () => context.go(AppRoutes.signup),
+          child: const Text('Create an account'),
+        ),
+      ],
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppTextField(
+                label: 'Email',
+                controller: _email,
+                error: _emailError,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+              ),
+              const SizedBox(height: AppTokens.space16),
+              AppTextField(
+                label: 'Password',
+                controller: _password,
+                error: _passwordError,
+                obscureText: _obscure,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                suffix: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon:
+                      Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                ),
+              ),
+              if (_formError != null) ...[
+                const SizedBox(height: AppTokens.space12),
+                AuthErrorBanner(message: _formError!),
+              ],
+              if (_needsVerification) ...[
+                const SizedBox(height: AppTokens.space12),
+                SecondaryButton(
+                  label: 'Verify your email',
+                  icon: Icons.mark_email_read_outlined,
+                  onPressed: loading ? null : _verifyEmail,
+                ),
+              ],
+              const SizedBox(height: AppTokens.space20),
+              PrimaryButton(
+                label: 'Sign in',
+                expand: true,
+                loading: loading,
+                onPressed: loading ? null : _submit,
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          AppTextField(
-            label: 'Password',
-            controller: _password,
-            error: _passwordError,
-            obscureText: _obscure,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.password],
-            suffix: IconButton(
-              tooltip: _obscure ? 'Show password' : 'Hide password',
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-            ),
-          ),
-          if (_formError != null) ...[
-            const SizedBox(height: AppTokens.space12),
-            AuthErrorBanner(message: _formError!),
-          ],
-          if (_needsVerification) ...[
-            const SizedBox(height: AppTokens.space12),
-            SecondaryButton(
-              label: 'Verify your email',
-              icon: Icons.mark_email_read_outlined,
-              onPressed: loading ? null : _verifyEmail,
-            ),
-          ],
-          const SizedBox(height: 24),
-          PrimaryButton(
-            label: 'Sign in',
-            loading: loading,
-            onPressed: loading ? null : _submit,
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed:
-                loading ? null : () => context.go(AppRoutes.forgotPassword),
-            child: const Text('Forgot password?'),
-          ),
-          TextButton(
-            onPressed: loading ? null : () => context.go(AppRoutes.signup),
-            child: const Text('Create an account'),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: AppTokens.space8),
+        TextButton(
+          onPressed:
+              loading ? null : () => context.go(AppRoutes.forgotPassword),
+          child: const Text('Forgot password?'),
+        ),
+      ],
     );
   }
 }

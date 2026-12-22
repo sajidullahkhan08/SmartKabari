@@ -41,7 +41,8 @@ from pg_class c
 join pg_namespace n on n.oid = c.relnamespace
 where n.nspname = 'public' and c.relname = 'material_current_prices';
 
--- 6. Seed sanity. Expectation: 8 active materials, each with a current price.
+-- 6. Seed sanity. Expectation: 78 active materials (10 categories after
+--    migration 0015), each with a current price; priced_materials = 78.
 select count(*) filter (where m.is_active) as active_materials,
        count(distinct p.id) as priced_materials
 from public.materials m
@@ -64,7 +65,7 @@ where n.nspname = 'public'
     'create_support_request', 'request_account_deletion',
     'cancel_account_deletion', 'admin_list_support_requests',
     'admin_update_support_request', 'notify_booking_events',
-    'notify_account_status'
+    'notify_account_status', 'set_my_avatar', 'clear_my_avatar'
   )
   and (
     not p.prosecdef
@@ -79,6 +80,22 @@ select tablename, rowsecurity
 from pg_tables
 where schemaname = 'public'
   and tablename in ('saved_addresses', 'notifications', 'support_requests');
+
+-- 10. Profile avatars (migration 0014): the bucket is private and limited to
+--     2 MB of jpeg/png/webp; owner-folder policies exist on storage.objects.
+--     Expectation: one bucket row with public = false and file_size_limit =
+--     2097152; policies "avatars owner insert", "avatars owner update",
+--     "avatars owner delete" and "avatars signed-in read".
+select id, public, file_size_limit, allowed_mime_types
+from storage.buckets
+where id = 'avatars';
+
+select policyname
+from pg_policies
+where schemaname = 'storage'
+  and tablename = 'objects'
+  and policyname like 'avatars %'
+order by policyname;
 
 -- Manual cross-user matrix (master §11.4) still has to run outside SQL:
 --   * customer A select own bookings -> 1 row

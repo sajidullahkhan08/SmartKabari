@@ -92,6 +92,12 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         _ => Icons.notifications_none,
       };
 
+  String _dayLabel(DateTime day, DateTime today) {
+    if (day == today) return 'Today';
+    if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+    return Dates.formatDate(day);
+  }
+
   @override
   Widget build(BuildContext context) {
     final notes = ref.watch(notificationsProvider);
@@ -100,124 +106,144 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
 
     return PaperScaffold(
-      appBar: AppBar(
-        title: const Text('Activity'),
-        actions: [
-          if (unread > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: AppTokens.space8),
-              child: TextButton(
-                onPressed: _markingAll ? null : _markAll,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.ink,
-                  minimumSize: const Size(48, 48),
-                ),
-                child: Text(_markingAll ? 'Marking\u2026' : 'Mark all read'),
-              ),
-            ),
-        ],
-      ),
-      child: notes.when(
-        loading: () => ListView(
-          children: const [
-            SkeletonCard(lines: 3),
-            SizedBox(height: AppTokens.space12),
-            SkeletonCard(lines: 2),
-            SizedBox(height: AppTokens.space12),
-            SkeletonCard(lines: 3),
-          ],
-        ),
-        error: (error, _) => ErrorState(
-          failure: error is AppFailure
-              ? error
-              : const AppFailure(
-                  code: 'NOTIFICATIONS',
-                  message: 'We could not load your activity.',
-                  isRetryable: true,
-                ),
-          onRetry: () => ref.invalidate(notificationsProvider),
-        ),
-        data: (list) {
-          if (list.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: () async => ref.invalidate(notificationsProvider),
-              child: LayoutBuilder(
-                builder: (context, constraints) => ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    SizedBox(
-                      height: constraints.maxHeight,
-                      child: const EmptyState(
-                        icon: Icons.notifications_none,
-                        title: 'No activity yet',
-                        message:
-                            'Pickup updates and account messages will appear here.',
-                      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: 'ACTIVITY',
+            title: 'Activity',
+            action: unread > 0
+                ? TextButton(
+                    onPressed: _markingAll ? null : _markAll,
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.moss,
+                      minimumSize: const Size(48, 48),
                     ),
-                  ],
-                ),
-              ),
-            );
-          }
-          final now = DateTime.now();
-          final today = DateTime(now.year, now.month, now.day);
-          final grouped = <String, List<AppNotification>>{};
-          for (final note in list) {
-            final local = note.createdAt.toLocal();
-            final day = DateTime(local.year, local.month, local.day);
-            final key = day == today
-                ? 'Today'
-                : (day == today.subtract(const Duration(days: 1))
-                    ? 'Yesterday'
-                    : 'Earlier');
-            grouped.putIfAbsent(key, () => []).add(note);
-          }
-          final sections = ['Today', 'Yesterday', 'Earlier']
-              .where((key) => grouped.containsKey(key))
-              .toList();
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(notificationsProvider),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: AppTokens.space24),
-              children: [
-                for (final section in sections) ...[
-                  const SizedBox(height: AppTokens.space8),
-                  Text(
-                    section.toUpperCase(),
-                    style: AppTypography.label.copyWith(
-                      color: colors.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space8),
-                  for (final note in grouped[section]!)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppTokens.space8),
-                      child: _NotificationTile(
-                        note: note,
-                        icon: _iconFor(note.kind),
-                        onTap: () => _open(note),
-                      ),
-                    ),
+                    child:
+                        Text(_markingAll ? 'Marking\u2026' : 'Mark all read'),
+                  )
+                : null,
+            bottomGap: AppTokens.space16,
+          ),
+          Expanded(
+            child: notes.when(
+              loading: () => ListView(
+                children: const [
+                  SkeletonCard(lines: 3),
+                  SizedBox(height: AppTokens.space12),
+                  SkeletonCard(lines: 2),
+                  SizedBox(height: AppTokens.space12),
+                  SkeletonCard(lines: 3),
                 ],
-              ],
+              ),
+              error: (error, _) => ErrorState(
+                failure: error is AppFailure
+                    ? error
+                    : const AppFailure(
+                        code: 'NOTIFICATIONS',
+                        message: 'We could not load your activity.',
+                        isRetryable: true,
+                      ),
+                onRetry: () => ref.invalidate(notificationsProvider),
+              ),
+              data: (list) {
+                if (list.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: () async =>
+                        ref.invalidate(notificationsProvider),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          SizedBox(
+                            height: constraints.maxHeight,
+                            child: const EmptyState(
+                              icon: Icons.notifications_none,
+                              title: 'No activity yet',
+                              message:
+                                  'Pickup updates and account messages will appear here.',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final grouped = <DateTime, List<AppNotification>>{};
+                for (final note in list) {
+                  final local = note.createdAt.toLocal();
+                  final day = DateTime(local.year, local.month, local.day);
+                  grouped.putIfAbsent(day, () => []).add(note);
+                }
+                final days = grouped.keys.toList()
+                  ..sort((a, b) => b.compareTo(a));
+                return RefreshIndicator(
+                  onRefresh: () async => ref.invalidate(notificationsProvider),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: AppTokens.space24),
+                    children: [
+                      for (final day in days) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppTokens.space8,
+                            bottom: AppTokens.space8,
+                          ),
+                          child: Text(
+                            _dayLabel(day, today).toUpperCase(),
+                            style: AppTypography.label
+                                .copyWith(color: colors.moss),
+                          ),
+                        ),
+                        for (final note in grouped[day]!)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppTokens.space8,
+                            ),
+                            child: _NotificationTile(
+                              note: note,
+                              icon: _iconFor(note.kind),
+                              now: now,
+                              onTap: () => _open(note),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Short relative label for the right side of a notification card.
+String relativeNotificationTime(DateTime when, DateTime now) {
+  final local = when.toLocal();
+  final diff = now.difference(local);
+  if (diff.isNegative || diff.inSeconds < 60) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  return Dates.formatDate(local);
 }
 
 class _NotificationTile extends StatelessWidget {
   const _NotificationTile({
     required this.note,
     required this.icon,
+    required this.now,
     required this.onTap,
   });
 
   final AppNotification note;
   final IconData icon;
+  final DateTime now;
   final VoidCallback onTap;
 
   @override
@@ -229,67 +255,72 @@ class _NotificationTile extends StatelessWidget {
       button: note.bookingId != null,
       label: '${unread ? 'Unread. ' : ''}${note.title}. ${note.body}',
       excludeSemantics: true,
-      child: Material(
-        color: unread ? colors.ochreSoft : colors.paperRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          side: BorderSide(color: unread ? colors.ochre : colors.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.all(AppTokens.space12),
-              child: Row(
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppTokens.space12),
+        color: unread ? colors.ochreSoft : null,
+        borderColor: unread ? colors.ochre : null,
+        radius: AppTokens.radiusMd,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: unread ? colors.paperRaised : colors.mossSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: colors.ochreInk),
+            ),
+            const SizedBox(width: AppTokens.space12),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, size: 22, color: colors.ochreInk),
-                  const SizedBox(width: AppTokens.space12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          note.title,
-                          style: AppTypography.bodyStrong
-                              .copyWith(color: colors.ink),
-                        ),
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          note.body,
-                          style: AppTypography.body
-                              .copyWith(color: colors.inkSoft),
-                        ),
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          Dates.formatDateTime(note.createdAt),
-                          style: AppTypography.caption
-                              .copyWith(color: colors.inkMuted),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    note.title,
+                    style: AppTypography.bodyStrong.copyWith(color: colors.ink),
                   ),
-                  if (unread) ...[
-                    const SizedBox(width: AppTokens.space8),
-                    Semantics(
-                      label: 'Unread',
-                      child: Container(
-                        width: 10,
-                        height: 10,
-                        margin: const EdgeInsets.only(top: AppTokens.space4),
-                        decoration: BoxDecoration(
-                          color: colors.rust,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ],
+                  const SizedBox(height: AppTokens.space4),
+                  Text(
+                    note.body,
+                    style: AppTypography.body.copyWith(color: colors.inkSoft),
+                  ),
+                  const SizedBox(height: AppTokens.space4),
+                  Text(
+                    Dates.formatDateTime(note.createdAt),
+                    style:
+                        AppTypography.caption.copyWith(color: colors.inkMuted),
+                  ),
                 ],
               ),
             ),
-          ),
+            const SizedBox(width: AppTokens.space8),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (unread)
+                  Semantics(
+                    label: 'Unread',
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      margin: const EdgeInsets.only(bottom: AppTokens.space4),
+                      decoration: BoxDecoration(
+                        color: colors.rust,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                Text(
+                  relativeNotificationTime(note.createdAt, now),
+                  style: AppTypography.caption.copyWith(color: colors.inkMuted),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

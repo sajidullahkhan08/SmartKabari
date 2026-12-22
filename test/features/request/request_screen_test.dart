@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smartkabari/core/di/providers.dart';
 import 'package:smartkabari/core/error/app_failure.dart';
 import 'package:smartkabari/core/router/routes.dart';
+import 'package:smartkabari/core/widgets/widgets.dart';
 import 'package:smartkabari/domain/inputs/booking_item_input.dart';
 import 'package:smartkabari/domain/inputs/create_booking_input.dart';
 import 'package:smartkabari/domain/models/material.dart';
@@ -80,9 +81,21 @@ Future<void> _fillValidForm(WidgetTester tester) async {
   );
   await tester.pump();
 
-  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  await tester.ensureVisible(find.byType(AppDropdownField));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('G-11').last);
+  await tester.tap(find.byType(AppDropdownField));
+  await tester.pumpAndSettle();
+  final sheet = find.byType(AreaPickerSheet);
+  await tester.enterText(
+    find.descendant(of: sheet, matching: find.byType(TextField)),
+    'G-11',
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find
+        .descendant(of: sheet, matching: find.widgetWithText(ListTile, 'G-11'))
+        .first,
+  );
   await tester.pumpAndSettle();
 
   await tester.tap(find.text('Today'));
@@ -120,7 +133,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Send request'));
+    await tester.tap(find.text('Confirm request'));
     await tester.pumpAndSettle();
 
     expect(
@@ -145,7 +158,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Send request'));
+    await tester.tap(find.text('Confirm request'));
     await tester.pumpAndSettle();
 
     expect(find.text('Choose your area.'), findsOneWidget);
@@ -167,9 +180,9 @@ void main() {
     await tester.pumpAndSettle();
     await _fillValidForm(tester);
 
-    await tester.tap(find.text('Send request'));
+    await tester.tap(find.text('Confirm request'));
     await tester.pump();
-    await tester.tap(find.text('Send request'), warnIfMissed: false);
+    await tester.tap(find.text('Confirm request'), warnIfMissed: false);
     await tester.pump();
 
     expect(
@@ -201,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     await _fillValidForm(tester);
 
-    await tester.tap(find.text('Send request'));
+    await tester.tap(find.text('Confirm request'));
     await tester.pumpAndSettle();
 
     expect(bookings.calls, contains('createBooking'));
@@ -225,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     await _fillValidForm(tester);
 
-    await tester.tap(find.text('Send request'));
+    await tester.tap(find.text('Confirm request'));
     await tester.pumpAndSettle();
 
     expect(

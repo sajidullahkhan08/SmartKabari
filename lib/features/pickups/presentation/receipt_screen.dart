@@ -166,73 +166,99 @@ class ReceiptScreen extends ConsumerWidget {
     final receipt = ref.watch(receiptBundleProvider(bookingId));
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Receipt')),
-      child: receipt.when(
-        loading: () => const LoadingBlock(lines: 6),
-        error: (error, _) {
-          if (error is ReceiptNotAvailable) {
-            return const EmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: 'Receipt not available yet',
-              message:
-                  'This receipt appears here after the pickup is completed and cash payment is confirmed.',
-            );
-          }
-          return ErrorState(
-            failure: error is AppFailure
-                ? error
-                : const AppFailure(
-                    code: 'RECEIPT',
-                    message: 'We could not load this receipt.',
-                    isRetryable: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: 'RECEIPT',
+            title: 'Receipt',
+            center: true,
+            onBack: () => _done(context),
+            bottomGap: AppTokens.space16,
+          ),
+          Expanded(
+            child: receipt.when(
+              loading: () => const SingleChildScrollView(
+                child: LoadingBlock(lines: 6),
+              ),
+              error: (error, _) {
+                if (error is ReceiptNotAvailable) {
+                  return const EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Receipt not available yet',
+                    message:
+                        'This receipt appears here after the pickup is completed and cash payment is confirmed.',
+                  );
+                }
+                return ErrorState(
+                  failure: error is AppFailure
+                      ? error
+                      : const AppFailure(
+                          code: 'RECEIPT',
+                          message: 'We could not load this receipt.',
+                          isRetryable: true,
+                        ),
+                  onRetry: () =>
+                      ref.invalidate(receiptBundleProvider(bookingId)),
+                );
+              },
+              data: (bundle) => ListView(
+                padding: const EdgeInsets.only(bottom: AppTokens.space24),
+                children: [
+                  _AdaptiveReceiptCard(
+                    receipt: bundle.receipt,
+                    booking: bundle.booking,
                   ),
-            onRetry: () => ref.invalidate(receiptBundleProvider(bookingId)),
-          );
-        },
-        data: (bundle) => ListView(
-          padding: const EdgeInsets.only(bottom: AppTokens.space24),
-          children: [
-            _AdaptiveReceiptCard(
-              receipt: bundle.receipt,
-              booking: bundle.booking,
-            ),
-            const SizedBox(height: 16),
-            const InfoNote(
-              text: 'Price locked at booking. Payment was cash on pickup.',
-            ),
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: 'Share or save as text',
-              icon: Icons.ios_share_outlined,
-              onPressed: () => _copy(
-                context,
-                _receiptText(bundle),
-                'Receipt copied as text. Paste it to save or share.',
+                  const SizedBox(height: AppTokens.space16),
+                  const InfoNote(
+                    text:
+                        'Price locked at booking. Payment was cash on pickup.',
+                  ),
+                  const SizedBox(height: AppTokens.space16),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: SecondaryButton(
+                          label: 'Done',
+                          onPressed: () => _done(context),
+                        ),
+                      ),
+                      const SizedBox(width: AppTokens.space12),
+                      Expanded(
+                        child: PrimaryButton(
+                          label: 'Share or save as text',
+                          icon: Icons.ios_share_outlined,
+                          onPressed: () => _copy(
+                            context,
+                            _receiptText(bundle),
+                            'Receipt copied as text. Paste it to save or share.',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  SecondaryButton(
+                    label: 'Copy receipt number',
+                    icon: Icons.copy_outlined,
+                    onPressed: () => _copy(
+                      context,
+                      bundle.receipt.receiptNo,
+                      'Receipt number copied.',
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.space8),
+                  SecondaryButton(
+                    label: 'Book again',
+                    icon: Icons.replay,
+                    onPressed: () => _bookAgain(context, bundle.booking),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            SecondaryButton(
-              label: 'Copy receipt number',
-              icon: Icons.copy_outlined,
-              onPressed: () => _copy(
-                context,
-                bundle.receipt.receiptNo,
-                'Receipt number copied.',
-              ),
-            ),
-            const SizedBox(height: 8),
-            SecondaryButton(
-              label: 'Book again',
-              icon: Icons.replay,
-              onPressed: () => _bookAgain(context, bundle.booking),
-            ),
-            const SizedBox(height: 16),
-            SecondaryButton(
-              label: 'Done',
-              onPressed: () => _done(context),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

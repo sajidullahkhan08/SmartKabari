@@ -161,51 +161,63 @@ class _CollectorWeighScreenState extends ConsumerState<CollectorWeighScreen>
     });
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Weigh pickup')),
-      child: booking.when(
-        loading: () => const LoadingBlock(lines: 6),
-        error: (error, _) => ErrorState(
-          failure: error is AppFailure
-              ? error
-              : const AppFailure(
-                  code: 'UNKNOWN',
-                  message: 'We could not load this pickup.',
-                  isRetryable: true,
-                ),
-          onRetry: _refresh,
-        ),
-        data: (value) {
-          if (value == null) {
-            return EmptyState(
-              icon: Icons.lock_outline,
-              title: 'This pickup is not assigned to you.',
-              message: 'Only the kabariwala who accepted it can record '
-                  'weights.',
-              actionLabel: 'Back',
-              onAction: _back,
-            );
-          }
-          if (value.status == BookingStatus.completed && _sawWeighed) {
-            return _CompletedBody(
-              booking: value,
-              total: _serverTotalPaisa ?? value.finalTotalPaisa,
-              onBack: _back,
-            );
-          }
-          return switch (value.status) {
-            BookingStatus.accepted ||
-            BookingStatus.inProgress ||
-            BookingStatus.weighed =>
-              _buildBody(value),
-            _ => EmptyState(
-                icon: Icons.scale_outlined,
-                title: 'This pickup is not ready for weighing',
-                message: value.status.label,
-                actionLabel: 'Back',
-                onAction: _back,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: 'ACTIVE PICKUP',
+            title: 'Weigh pickup',
+            onBack: _back,
+            bottomGap: AppTokens.space12,
+          ),
+          Expanded(
+            child: booking.when(
+              loading: () => const LoadingBlock(lines: 6),
+              error: (error, _) => ErrorState(
+                failure: error is AppFailure
+                    ? error
+                    : const AppFailure(
+                        code: 'UNKNOWN',
+                        message: 'We could not load this pickup.',
+                        isRetryable: true,
+                      ),
+                onRetry: _refresh,
               ),
-          };
-        },
+              data: (value) {
+                if (value == null) {
+                  return EmptyState(
+                    icon: Icons.lock_outline,
+                    title: 'This pickup is not assigned to you.',
+                    message: 'Only the kabariwala who accepted it can record '
+                        'weights.',
+                    actionLabel: 'Back',
+                    onAction: _back,
+                  );
+                }
+                if (value.status == BookingStatus.completed && _sawWeighed) {
+                  return _CompletedBody(
+                    booking: value,
+                    total: _serverTotalPaisa ?? value.finalTotalPaisa,
+                    onBack: _back,
+                  );
+                }
+                return switch (value.status) {
+                  BookingStatus.accepted ||
+                  BookingStatus.inProgress ||
+                  BookingStatus.weighed =>
+                    _buildBody(value),
+                  _ => EmptyState(
+                      icon: Icons.scale_outlined,
+                      title: 'This pickup is not ready for weighing',
+                      message: value.status.label,
+                      actionLabel: 'Back',
+                      onAction: _back,
+                    ),
+                };
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -259,7 +271,7 @@ class _CollectorWeighScreenState extends ConsumerState<CollectorWeighScreen>
         const SizedBox(height: AppTokens.space16),
         Text(
           'ITEMS',
-          style: AppTypography.label.copyWith(color: _colors(context).inkSoft),
+          style: AppTypography.label.copyWith(color: _colors(context).moss),
         ),
         const SizedBox(height: AppTokens.space4),
         for (final item in booking.items)

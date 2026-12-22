@@ -39,6 +39,14 @@ class _CollectorJobDetailScreenState
     }
   }
 
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.collectorJobs);
+    }
+  }
+
   Future<void> _accept(OpenJob job) async {
     if (_accepting) return;
     final ok = await showConfirmDialog(
@@ -81,20 +89,44 @@ class _CollectorJobDetailScreenState
     final job = ref.watch(jobDetailControllerProvider(widget.bookingId));
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Pickup details')),
       child: job.when(
-        loading: () => const LoadingBlock(lines: 6),
-        error: (error, _) => ErrorState(
-          failure: error is AppFailure
-              ? error
-              : const AppFailure(
-                  code: 'UNKNOWN',
-                  message: 'We could not load this pickup.',
-                  isRetryable: true,
-                ),
-          onRetry: () => ref
-              .read(jobDetailControllerProvider(widget.bookingId).notifier)
-              .refresh(),
+        loading: () => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              kicker: 'OPEN PICKUP',
+              title: 'Pickup details',
+              onBack: _back,
+              bottomGap: AppTokens.space16,
+            ),
+            const Expanded(child: LoadingBlock(lines: 6)),
+          ],
+        ),
+        error: (error, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              kicker: 'OPEN PICKUP',
+              title: 'Pickup details',
+              onBack: _back,
+              bottomGap: AppTokens.space16,
+            ),
+            Expanded(
+              child: ErrorState(
+                failure: error is AppFailure
+                    ? error
+                    : const AppFailure(
+                        code: 'UNKNOWN',
+                        message: 'We could not load this pickup.',
+                        isRetryable: true,
+                      ),
+                onRetry: () => ref
+                    .read(
+                        jobDetailControllerProvider(widget.bookingId).notifier)
+                    .refresh(),
+              ),
+            ),
+          ],
         ),
         data: (value) {
           if (value == null) {
@@ -120,6 +152,7 @@ class _CollectorJobDetailScreenState
             accepting: _accepting,
             failure: _failure,
             onAccept: () => _accept(value),
+            onBack: _back,
           );
         },
       ),
@@ -133,76 +166,173 @@ class _JobDetail extends StatelessWidget {
     required this.accepting,
     required this.failure,
     required this.onAccept,
+    required this.onBack,
   });
 
   final OpenJob job;
   final bool accepting;
   final AppFailure? failure;
   final VoidCallback onAccept;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final failure = this.failure;
+    final retryable = failure != null && _isRetryable(failure);
 
-    return ListView(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        WeighSlipCard(
-          slipNo: job.slipNo,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: AppTokens.space24),
             children: [
-              const StampChip(status: BookingStatus.requested),
+              PageHeader(
+                kicker: 'OPEN PICKUP',
+                title: 'Pickup details',
+                onBack: onBack,
+                bottomGap: AppTokens.space16,
+              ),
+              WeighSlipCard(
+                slipNo: job.slipNo,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const StampChip(status: BookingStatus.requested),
+                    const SizedBox(height: AppTokens.space16),
+                    Text(
+                      'ESTIMATE',
+                      style: AppTypography.label.copyWith(
+                        color: colors.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                    MoneyText(
+                      paisa: job.estimatedTotalPaisa,
+                      style: MoneyStyle.hero,
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                    Text(
+                      'Final amount is set after you record the actual weights.',
+                      style: AppTypography.caption.copyWith(
+                        color: colors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppTokens.space16),
-              LedgerRow(label: 'Area', value: job.area),
-              LedgerRow(label: 'City', value: job.city),
-              LedgerRow(
-                label: 'Pickup',
-                value: Dates.formatPickup(job.pickupDate, job.slot),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'AREA & SCHEDULE',
+                      style: AppTypography.label.copyWith(color: colors.moss),
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                    LedgerRow(label: 'Area', value: job.area),
+                    LedgerRow(label: 'City', value: job.city),
+                    LedgerRow(
+                      label: 'Pickup',
+                      value: Dates.formatPickup(job.pickupDate, job.slot),
+                    ),
+                  ],
+                ),
               ),
-              LedgerRow(label: 'Items', value: '${job.itemCount} materials'),
-              LedgerRow(
-                label: 'Total weight',
-                value: Weight.formatGrams(job.totalGrams),
+              const SizedBox(height: AppTokens.space16),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'ITEMS',
+                      style: AppTypography.label.copyWith(color: colors.moss),
+                    ),
+                    const SizedBox(height: AppTokens.space4),
+                    LedgerRow(
+                      label: 'Materials',
+                      value: '${job.itemCount} materials',
+                    ),
+                    LedgerRow(
+                      label: 'Total weight',
+                      value: Weight.formatGrams(job.totalGrams),
+                    ),
+                  ],
+                ),
               ),
-              LedgerRow(
-                label: 'Estimate',
-                value: Money.format(job.estimatedTotalPaisa),
-                strong: true,
+              const SizedBox(height: AppTokens.space16),
+              const InfoNote(
+                icon: Icons.lock_outline,
+                text: 'Exact address and customer contact are shared after you '
+                    'accept.',
+              ),
+              const SizedBox(height: AppTokens.space8),
+              InfoNote(
+                icon: Icons.info_outline,
+                text: 'Next: accept, call the customer if needed, start your '
+                    'trip, then record the actual weights. Your estimate is '
+                    '${Money.format(job.estimatedTotalPaisa)}.',
               ),
             ],
           ),
         ),
-        const SizedBox(height: AppTokens.space16),
-        const InfoNote(
-          icon: Icons.lock_outline,
-          text: 'Exact address and customer contact are shared after you '
-              'accept.',
-        ),
-        const SizedBox(height: AppTokens.space8),
-        InfoNote(
-          icon: Icons.info_outline,
-          text: 'Next: accept, call the customer if needed, start your trip, '
-              'then record the actual weights. Your estimate is ${Money.format(job.estimatedTotalPaisa)}.',
-        ),
-        if (failure != null) ...[
-          const SizedBox(height: AppTokens.space16),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _messageFor(failure),
-              style: AppTypography.bodyStrong.copyWith(color: colors.rust),
-            ),
+        Container(
+          padding: const EdgeInsets.only(top: AppTokens.space12),
+          decoration: BoxDecoration(
+            color: colors.paperRaised,
+            border: Border(top: BorderSide(color: colors.rule)),
           ),
-        ],
-        const SizedBox(height: AppTokens.space24),
-        PrimaryButton(
-          label: failure != null && _isRetryable(failure)
-              ? 'Try again'
-              : 'Accept pickup',
-          loading: accepting,
-          onPressed: accepting ? null : onAccept,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (failure != null) ...[
+                StatusBanner(
+                  tone: BannerTone.error,
+                  message: _messageFor(failure),
+                  actionLabel: retryable ? 'Try again' : null,
+                  onAction: retryable && !accepting ? onAccept : null,
+                ),
+                const SizedBox(height: AppTokens.space12),
+              ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked = constraints.maxWidth < 420 ||
+                      MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                  final back = SecondaryButton(
+                    label: 'Back',
+                    onPressed: accepting ? null : onBack,
+                  );
+                  final accept = PrimaryButton(
+                    label: 'Accept pickup',
+                    loading: accepting,
+                    onPressed: accepting ? null : onAccept,
+                  );
+                  if (stacked) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        accept,
+                        const SizedBox(height: AppTokens.space8),
+                        back,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: back),
+                      const SizedBox(width: AppTokens.space12),
+                      Expanded(child: accept),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ],
     );

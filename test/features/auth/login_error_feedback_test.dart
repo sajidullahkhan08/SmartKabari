@@ -92,6 +92,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('Verify your email'), findsOneWidget);
+    await tester.ensureVisible(find.text('Verify your email'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Verify your email'));
     await tester.pump();
     await tester.pump();

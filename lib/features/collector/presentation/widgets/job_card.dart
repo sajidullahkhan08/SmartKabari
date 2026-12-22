@@ -37,87 +37,93 @@ class JobCard extends StatelessWidget {
           '${isNew ? 'New. ' : ''}Open pickup in ${job.area}, ${job.city}. $pickup. $quantity. '
           'Estimate ${Money.format(job.estimatedTotalPaisa)}.',
       excludeSemantics: true,
-      child: Material(
-        color: colors.paperRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          side: BorderSide(color: colors.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.all(AppTokens.space16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (isNew) ...[
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppTokens.space8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.ochreSoft,
-                                  borderRadius: BorderRadius.circular(
-                                    AppTokens.radiusSm,
-                                  ),
-                                  border: Border.all(color: colors.ochre),
-                                ),
-                                child: Text(
-                                  'NEW',
-                                  style: AppTypography.label.copyWith(
-                                    color: colors.ochreInk,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppTokens.space8),
-                            ],
-                            Expanded(
-                              child: Text(
-                                '${job.area} · ${job.city}',
-                                style: AppTypography.title
-                                    .copyWith(color: colors.ink),
-                              ),
-                            ),
-                            const SizedBox(width: AppTokens.space8),
-                            MoneyText(paisa: job.estimatedTotalPaisa),
-                          ],
-                        ),
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          pickup,
-                          style: AppTypography.body
-                              .copyWith(color: colors.inkSoft),
-                        ),
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          quantity,
-                          style: AppTypography.caption
-                              .copyWith(color: colors.inkMuted),
-                        ),
-                      ],
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppTokens.space16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isNew) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.ochreSoft,
+                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                    border: Border.all(color: colors.ochre),
+                  ),
+                  child: Text(
+                    'NEW',
+                    style: AppTypography.label.copyWith(
+                      color: colors.ochreInk,
+                      fontSize: 10,
                     ),
                   ),
-                  const SizedBox(width: AppTokens.space12),
-                  Text(
-                    'View',
-                    style: AppTypography.bodyStrong.copyWith(color: colors.ink),
-                  ),
-                  Icon(Icons.chevron_right, size: 24, color: colors.ink),
-                ],
+                ),
               ),
+              const SizedBox(height: AppTokens.space8),
+            ],
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${job.area} · ${job.city}',
+                        style: AppTypography.title.copyWith(color: colors.ink),
+                      ),
+                      const SizedBox(height: AppTokens.space4),
+                      Text(
+                        pickup,
+                        style: AppTypography.body.copyWith(
+                          color: colors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    MoneyText(paisa: job.estimatedTotalPaisa),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Estimate',
+                      style: AppTypography.caption.copyWith(
+                        color: colors.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ),
+            const SizedBox(height: AppTokens.space12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    quantity,
+                    style: AppTypography.caption.copyWith(
+                      color: colors.inkMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                Text(
+                  'View',
+                  style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                ),
+                Icon(Icons.chevron_right, size: 22, color: colors.ink),
+              ],
+            ),
+          ],
         ),
       ),
     );

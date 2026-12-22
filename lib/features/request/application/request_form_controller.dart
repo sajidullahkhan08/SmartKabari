@@ -212,14 +212,18 @@ class RequestFormController extends AutoDisposeFamilyNotifier<RequestFormState,
   /// Blur validation for the area field.
   void validateArea() {
     if (_disposed || state.submitting) return;
-    final valid = state.area != null && state.area!.trim().isNotEmpty;
     state = state.copyWith(
       errors: _withError(
         state.errors,
         RequestField.area,
-        valid ? null : 'Choose your area.',
+        _areaError(state.area),
       ),
     );
+  }
+
+  String? _areaError(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Choose your area.';
+    return Validators.areaError(value);
   }
 
   /// Blur validation for the date and time window.
@@ -263,8 +267,8 @@ class RequestFormController extends AutoDisposeFamilyNotifier<RequestFormState,
       errors[RequestField.address] =
           'Enter the street address and house or shop number.';
     }
-    if (current.area == null || current.area!.trim().isEmpty) {
-      errors[RequestField.area] = 'Choose your area.';
+    if (_areaError(current.area) case final areaError?) {
+      errors[RequestField.area] = areaError;
     }
     if (!_validDate(current.date)) {
       errors[RequestField.date] =

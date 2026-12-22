@@ -14,6 +14,20 @@ abstract final class Validators {
     return length >= 10 && length <= 160;
   }
 
+  /// Longest accepted area name. Must match the 2..64 checks in
+  /// create_booking, save_saved_address, update_my_profile and the area
+  /// picker's manual entry (migration 0016).
+  static const maxAreaLength = 64;
+
+  static bool area(String? value) {
+    final length = value?.trim().length ?? 0;
+    return length >= 2 && length <= maxAreaLength;
+  }
+
+  /// Error copy for an invalid area name, or null when [value] is valid.
+  static String? areaError(String? value) =>
+      area(value) ? null : 'Enter an area name (2\u201364 characters).';
+
   static bool notes(String? value) =>
       value == null || value.trim().length <= 300;
 

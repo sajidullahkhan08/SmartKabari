@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smartkabari/core/di/providers.dart';
 import 'package:smartkabari/core/error/app_failure.dart';
 import 'package:smartkabari/core/theme/app_theme.dart';
+import 'package:smartkabari/core/widgets/widgets.dart';
 import 'package:smartkabari/domain/enums.dart';
 import 'package:smartkabari/domain/models/booking.dart';
 import 'package:smartkabari/domain/models/open_job.dart';
@@ -84,9 +85,26 @@ List<String> _cardIds(WidgetTester tester) => tester
     .toList();
 
 Future<void> _chooseSort(WidgetTester tester, String label) async {
-  await tester.tap(find.byType(DropdownButton<OpenJobSort>));
+  await tester.tap(find.byTooltip('Sort by'));
   await tester.pumpAndSettle();
   await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pickArea(WidgetTester tester, String area) async {
+  await tester.tap(find.byType(AppDropdownField));
+  await tester.pumpAndSettle();
+  final sheet = find.byType(AreaPickerSheet);
+  await tester.enterText(
+    find.descendant(of: sheet, matching: find.byType(TextField)),
+    area,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find
+        .descendant(of: sheet, matching: find.widgetWithText(ListTile, area))
+        .first,
+  );
   await tester.pumpAndSettle();
 }
 
@@ -116,7 +134,7 @@ void main() {
     await tester.pumpWidget(_app(repo));
     await tester.pumpAndSettle();
 
-    expect(find.text('Open pickups'), findsOneWidget);
+    expect(find.text('Jobs near you'), findsOneWidget);
     expect(
         find.text('No names or addresses until you accept.'), findsOneWidget);
     expect(find.byType(JobCard), findsNWidgets(2));
@@ -163,13 +181,12 @@ void main() {
     await tester.pumpAndSettle();
     final fetches = repo.calls.length;
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'G-10'));
-    await tester.pumpAndSettle();
+    await _pickArea(tester, 'G-10');
     expect(find.byType(JobCard), findsOneWidget);
     expect(find.text('G-10 · Islamabad'), findsOneWidget);
     expect(find.text('G-11 · Islamabad'), findsNothing);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await tester.tap(find.byTooltip('Clear area filter'));
     await tester.pumpAndSettle();
     expect(find.byType(JobCard), findsNWidgets(2));
     expect(repo.calls.length, fetches, reason: 'filtering is local');
@@ -249,7 +266,7 @@ void main() {
 
     expect(_cardIds(tester), ['j3', 'j1', 'j2']);
 
-    await tester.tap(find.byType(DropdownButton<OpenJobSort>));
+    await tester.tap(find.byTooltip('Sort by'));
     await tester.pumpAndSettle();
     expect(find.text('Soonest first'), findsWidgets);
     expect(find.text('Heaviest first'), findsOneWidget);

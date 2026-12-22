@@ -147,130 +147,165 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final requests = ref.watch(supportControllerProvider);
     final profile = ref.watch(currentProfileProvider).valueOrNull;
+    final canGoBack = Navigator.of(context).canPop();
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Help & support')),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: AppTokens.space32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(kicker: 'CONTACT', title: 'Send a message'),
-          const SizedBox(height: AppTokens.space12),
-          Text(
-            'Category',
-            style: AppTypography.label.copyWith(color: colors.inkSoft),
+          PageHeader(
+            kicker: 'SUPPORT',
+            title: 'Help & support',
+            onBack: canGoBack ? () => Navigator.of(context).maybePop() : null,
+            bottomGap: AppTokens.space16,
           ),
-          const SizedBox(height: AppTokens.space8),
-          Wrap(
-            spacing: AppTokens.space8,
-            runSpacing: AppTokens.space8,
-            children: [
-              for (final category in _categories)
-                ChoiceChip(
-                  label: Text(category.label),
-                  selected: _category == category.wire,
-                  onSelected: _sending
-                      ? null
-                      : (_) => setState(() => _category = category.wire),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.space12),
-          AppTextField(
-            label: 'Subject',
-            controller: _subject,
-            maxLength: 120,
-            enabled: !_sending,
-            error: _subjectError,
-            textInputAction: TextInputAction.next,
-          ),
-          const SizedBox(height: AppTokens.space12),
-          AppTextField(
-            label: 'Message',
-            controller: _message,
-            maxLines: 5,
-            maxLength: 1000,
-            enabled: !_sending,
-            error: _messageError,
-          ),
-          const SizedBox(height: AppTokens.space16),
-          PrimaryButton(
-            label: 'Send to support',
-            icon: Icons.send_outlined,
-            loading: _sending,
-            onPressed: _sending ? null : _submit,
-          ),
-          const SizedBox(height: AppTokens.space24),
-          const SectionHeader(kicker: 'HISTORY', title: 'Your requests'),
-          const SizedBox(height: AppTokens.space8),
-          requests.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(AppTokens.space16),
-              child: LoadingBlock(lines: 2),
-            ),
-            error: (error, _) => Row(
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppTokens.space32),
               children: [
-                const Expanded(
-                  child: InfoNote(
-                    text: 'We could not load your support requests.',
-                    icon: Icons.cloud_off,
+                const SectionHeader(kicker: 'CONTACT', title: 'Send a message'),
+                const SizedBox(height: AppTokens.space12),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Category',
+                        style:
+                            AppTypography.label.copyWith(color: colors.inkSoft),
+                      ),
+                      const SizedBox(height: AppTokens.space8),
+                      Wrap(
+                        spacing: AppTokens.space8,
+                        runSpacing: AppTokens.space8,
+                        children: [
+                          for (final category in _categories)
+                            ChoiceChip(
+                              label: Text(category.label),
+                              selected: _category == category.wire,
+                              onSelected: _sending
+                                  ? null
+                                  : (_) =>
+                                      setState(() => _category = category.wire),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                      AppTextField(
+                        label: 'Subject',
+                        controller: _subject,
+                        maxLength: 120,
+                        enabled: !_sending,
+                        error: _subjectError,
+                        textInputAction: TextInputAction.next,
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                      AppTextField(
+                        label: 'Message',
+                        controller: _message,
+                        maxLines: 5,
+                        maxLength: 1000,
+                        enabled: !_sending,
+                        error: _messageError,
+                      ),
+                      const SizedBox(height: AppTokens.space16),
+                      PrimaryButton(
+                        label: 'Send to support',
+                        icon: Icons.send_outlined,
+                        loading: _sending,
+                        onPressed: _sending ? null : _submit,
+                      ),
+                    ],
                   ),
                 ),
-                TextButton(
-                  onPressed: () => ref.invalidate(supportControllerProvider),
-                  child: const Text('Retry'),
+                const SizedBox(height: AppTokens.space24),
+                const SectionHeader(kicker: 'HISTORY', title: 'Your requests'),
+                const SizedBox(height: AppTokens.space12),
+                requests.when(
+                  loading: () => const AppCard(
+                    child: LoadingBlock(lines: 2),
+                  ),
+                  error: (error, _) => AppCard(
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: InfoNote(
+                            text: 'We could not load your support requests.',
+                            icon: Icons.cloud_off,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(supportControllerProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  data: (list) {
+                    if (list.isEmpty) {
+                      return const InfoNote(
+                        text: 'No requests yet. Messages you send appear here.',
+                        icon: Icons.support_agent_outlined,
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final request in list)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppTokens.space8,
+                            ),
+                            child: _SupportCard(request: request),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: AppTokens.space24),
+                const PerforatedDivider(),
+                const SizedBox(height: AppTokens.space16),
+                const SectionHeader(kicker: 'ACCOUNT', title: 'Delete account'),
+                const SizedBox(height: AppTokens.space12),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (profile?.deletionRequestedAt != null) ...[
+                        StatusBanner(
+                          tone: BannerTone.warning,
+                          title: 'Deletion requested',
+                          message:
+                              'Requested on ${Dates.formatDateTime(profile!.deletionRequestedAt!)}. '
+                              'Support will contact you before anything is removed. You can '
+                              'cancel this request at any time.',
+                        ),
+                        const SizedBox(height: AppTokens.space12),
+                        SecondaryButton(
+                          label: 'Cancel deletion request',
+                          onPressed: _deletionBusy ? null : _cancelDeletion,
+                        ),
+                      ] else ...[
+                        const InfoNote(
+                          text:
+                              'Requesting deletion asks support to close your account. '
+                              'Your pickup history may be kept where required for records.',
+                        ),
+                        const SizedBox(height: AppTokens.space12),
+                        SecondaryButton(
+                          label: 'Request account deletion',
+                          icon: Icons.delete_outline,
+                          danger: true,
+                          onPressed: _deletionBusy ? null : _requestDeletion,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
-            data: (list) {
-              if (list.isEmpty) {
-                return const InfoNote(
-                  text: 'No requests yet. Messages you send appear here.',
-                  icon: Icons.support_agent_outlined,
-                );
-              }
-              return Column(
-                children: [
-                  for (final request in list)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppTokens.space8),
-                      child: _SupportCard(request: request),
-                    ),
-                ],
-              );
-            },
           ),
-          const SizedBox(height: AppTokens.space24),
-          const PerforatedDivider(),
-          const SizedBox(height: AppTokens.space16),
-          const SectionHeader(kicker: 'ACCOUNT', title: 'Delete account'),
-          const SizedBox(height: AppTokens.space8),
-          if (profile?.deletionRequestedAt != null) ...[
-            StatusBanner(
-              tone: BannerTone.warning,
-              title: 'Deletion requested',
-              message:
-                  'Requested on ${Dates.formatDateTime(profile!.deletionRequestedAt!)}. '
-                  'Support will contact you before anything is removed. You can '
-                  'cancel this request at any time.',
-            ),
-            const SizedBox(height: AppTokens.space12),
-            SecondaryButton(
-              label: 'Cancel deletion request',
-              onPressed: _deletionBusy ? null : _cancelDeletion,
-            ),
-          ] else ...[
-            const InfoNote(
-              text: 'Requesting deletion asks support to close your account. '
-                  'Your pickup history may be kept where required for records.',
-            ),
-            const SizedBox(height: AppTokens.space12),
-            SecondaryButton(
-              label: 'Request account deletion',
-              icon: Icons.delete_outline,
-              danger: true,
-              onPressed: _deletionBusy ? null : _requestDeletion,
-            ),
-          ],
         ],
       ),
     );
@@ -286,14 +321,8 @@ class _SupportCard extends StatelessWidget {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final resolved = request.status == 'resolved';
-    return Container(
-      width: double.infinity,
+    return AppCard(
       padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -377,47 +406,45 @@ class _DeletionSheetState extends State<_DeletionSheet> {
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Padding(
-      padding: EdgeInsets.only(
-        left: AppTokens.space16,
-        right: AppTokens.space16,
-        top: AppTokens.space16,
-        bottom: MediaQuery.viewInsetsOf(context).bottom + AppTokens.space16,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.space16,
+        AppTokens.space12,
+        AppTokens.space16,
+        AppTokens.space24,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Request account deletion',
-              style: AppTypography.h2.copyWith(color: colors.ink),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            const InfoNote(
-              text:
-                  'This does not delete your account immediately. Support will review the request and contact you.',
-            ),
-            const SizedBox(height: AppTokens.space12),
-            AppTextField(
-              label: 'Reason',
-              controller: _reason,
-              maxLines: 3,
-              maxLength: 1000,
-              error: _error,
-            ),
-            const SizedBox(height: AppTokens.space16),
-            PrimaryButton(
-              label: 'Send deletion request',
-              onPressed: _confirm,
-            ),
-            const SizedBox(height: AppTokens.space8),
-            SecondaryButton(
-              label: 'Cancel',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Request account deletion',
+            style: AppTypography.h2.copyWith(color: colors.ink),
+          ),
+          const SizedBox(height: AppTokens.space8),
+          const InfoNote(
+            text:
+                'This does not delete your account immediately. Support will review the request and contact you.',
+          ),
+          const SizedBox(height: AppTokens.space12),
+          AppTextField(
+            label: 'Reason',
+            controller: _reason,
+            maxLines: 3,
+            maxLength: 1000,
+            error: _error,
+          ),
+          const SizedBox(height: AppTokens.space16),
+          PrimaryButton(
+            label: 'Send deletion request',
+            onPressed: _confirm,
+          ),
+          const SizedBox(height: AppTokens.space8),
+          SecondaryButton(
+            label: 'Cancel',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
       ),
     );
   }

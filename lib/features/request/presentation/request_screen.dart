@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
-import '../../../core/formatting/dates.dart';
+import '../../../core/formatting/weight.dart';
 import '../../../core/pricing/estimate.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -18,7 +18,6 @@ import '../../addresses/application/saved_addresses_controller.dart';
 import '../../catalog/application/catalog_controller.dart';
 import '../../estimate/presentation/widgets/material_picker_sheet.dart';
 import '../application/request_form_controller.dart';
-import 'widgets/summary_block.dart';
 
 class RequestPickupScreen extends StatelessWidget {
   const RequestPickupScreen({super.key, this.initialItems});
@@ -26,7 +25,6 @@ class RequestPickupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PaperScaffold(
-        appBar: AppBar(title: const Text('Request pickup')),
         child: _RequestForm(initialItems: initialItems),
       );
 }
@@ -81,6 +79,14 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
 
   RequestFormController _controller(WidgetRef ref) =>
       ref.read(requestFormControllerProvider(_initialItems).notifier);
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.customerHome);
+    }
+  }
 
   Future<void> _openPicker() async {
     final provider = requestFormControllerProvider(_initialItems);
@@ -236,235 +242,307 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
           child: AbsorbPointer(
             absorbing: state.submitting,
             child: ListView(
-              padding: const EdgeInsets.only(bottom: AppTokens.space16),
+              padding: const EdgeInsets.only(bottom: AppTokens.space24),
               children: [
-                if (catalog.hasError && !catalog.isLoading)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppTokens.space16),
-                    child: _FailureBanner(
-                      failure: catalogFailure is AppFailure
-                          ? catalogFailure
-                          : const AppFailure(
-                              code: 'CATALOG',
-                              message: 'We could not refresh the rates.',
-                              isRetryable: true,
-                            ),
-                      actionLabel: 'Try again',
-                      onAction: () => ref.invalidate(catalogControllerProvider),
-                    ),
-                  ),
-                const SectionHeader(kicker: 'PICKUP', title: 'Pickup'),
-                const SizedBox(height: AppTokens.space12),
-                ..._savedAddressChips(ref),
-                Focus(
-                  focusNode: _addressFocus,
-                  skipTraversal: true,
-                  onFocusChange: (focused) {
-                    if (!focused) _controller(ref).validateAddress();
-                  },
-                  child: Container(
-                    key: _addressKey,
-                    child: AppTextField(
-                      label: 'Address',
-                      controller: _addressController,
-                      maxLines: 2,
-                      maxLength: 160,
-                      enabled: !state.submitting,
-                      error: state.errors[RequestField.address],
-                      onChanged: (value) => _controller(ref).setAddress(value),
-                      textInputAction: TextInputAction.next,
-                    ),
-                  ),
+                PageHeader(
+                  kicker: 'NEW PICKUP',
+                  title: 'Request a pickup',
+                  onBack: _back,
+                  bottomGap: AppTokens.space16,
                 ),
-                const SizedBox(height: AppTokens.space12),
-                Focus(
-                  focusNode: _areaFocus,
-                  skipTraversal: true,
-                  onFocusChange: (focused) {
-                    if (!focused) _controller(ref).validateArea();
-                  },
+                if (catalog.hasError && !catalog.isLoading) ...[
+                  StatusBanner(
+                    tone: BannerTone.error,
+                    message: (catalogFailure is AppFailure
+                            ? catalogFailure
+                            : const AppFailure(
+                                code: 'CATALOG',
+                                message: 'We could not refresh the rates.',
+                                isRetryable: true,
+                              ))
+                        .message,
+                    actionLabel: 'Try again',
+                    onAction: () => ref.invalidate(catalogControllerProvider),
+                  ),
+                  const SizedBox(height: AppTokens.space16),
+                ],
+                _FormCard(
+                  title: 'Pickup address',
                   child: Column(
-                    key: _areaKey,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      IgnorePointer(
-                        ignoring: state.submitting,
-                        child: AreaDropdown(
-                          value: state.area,
-                          onChanged: (value) => _controller(ref).setArea(value),
-                          label: 'Area',
-                        ),
-                      ),
-                      if (state.errors[RequestField.area] != null) ...[
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          state.errors[RequestField.area]!,
-                          style: AppTypography.caption
-                              .copyWith(color: colors.rust),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space8),
-                const LedgerRow(label: 'City', value: 'Islamabad'),
-                const SizedBox(height: AppTokens.space12),
-                Focus(
-                  focusNode: _scheduleFocus,
-                  skipTraversal: true,
-                  onFocusChange: (focused) {
-                    if (!focused) _controller(ref).validateSchedule();
-                  },
-                  child: Column(
-                    key: _scheduleKey,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      IgnorePointer(
-                        ignoring: state.submitting,
-                        child: SlotPicker(
-                          date: state.date,
-                          slot: state.slot,
-                          onChanged: (date, slot) =>
-                              _controller(ref).setSchedule(date, slot),
-                        ),
-                      ),
-                      if (state.errors[RequestField.date] != null) ...[
-                        const SizedBox(height: AppTokens.space8),
-                        Text(
-                          state.errors[RequestField.date]!,
-                          style: AppTypography.caption
-                              .copyWith(color: colors.rust),
-                        ),
-                      ],
-                      if (state.errors[RequestField.slot] != null) ...[
-                        const SizedBox(height: AppTokens.space4),
-                        Text(
-                          state.errors[RequestField.slot]!,
-                          style: AppTypography.caption
-                              .copyWith(color: colors.rust),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppTokens.space24),
-                const SectionHeader(
-                  kicker: 'MATERIALS',
-                  title: 'Materials',
-                ),
-                const SizedBox(height: AppTokens.space12),
-                Focus(
-                  focusNode: _itemsFocus,
-                  skipTraversal: true,
-                  onFocusChange: (focused) {
-                    if (!focused) _controller(ref).validateItems();
-                  },
-                  child: Column(
-                    key: _itemsKey,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (state.items.isEmpty)
-                        _EmptyMaterials(
-                          onAdd: _openPicker,
-                          onEstimate: () => context.push(AppRoutes.estimate),
-                        )
-                      else ...[
-                        for (final item in state.items)
-                          if (byId[item.materialId] case final material?)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppTokens.space12,
-                              ),
-                              child: _RequestItemTile(
-                                material: material,
-                                grams: item.grams,
-                                onGramsChanged: (grams) => _controller(ref)
-                                    .setGrams(material.id, grams),
-                                onRemove: () => _controller(ref).removeMaterial(
-                                  material.id,
-                                ),
+                      ..._savedAddressChips(ref),
+                      Focus(
+                        focusNode: _addressFocus,
+                        skipTraversal: true,
+                        onFocusChange: (focused) {
+                          if (!focused) _controller(ref).validateAddress();
+                        },
+                        child: Container(
+                          key: _addressKey,
+                          child: AppTextField(
+                            label: 'Address',
+                            controller: _addressController,
+                            maxLines: 2,
+                            maxLength: 160,
+                            enabled: !state.submitting,
+                            error: state.errors[RequestField.address],
+                            onChanged: (value) =>
+                                _controller(ref).setAddress(value),
+                            textInputAction: TextInputAction.next,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.space4),
+                      Focus(
+                        focusNode: _areaFocus,
+                        skipTraversal: true,
+                        onFocusChange: (focused) {
+                          if (!focused) _controller(ref).validateArea();
+                        },
+                        child: Column(
+                          key: _areaKey,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            IgnorePointer(
+                              ignoring: state.submitting,
+                              child: AreaDropdown(
+                                value: state.area,
+                                onChanged: (value) =>
+                                    _controller(ref).setArea(value),
+                                label: 'Area',
                               ),
                             ),
-                        SecondaryButton(
-                          label: 'Add material',
-                          icon: Icons.add,
-                          onPressed: _openPicker,
+                            if (state.errors[RequestField.area] != null) ...[
+                              const SizedBox(height: AppTokens.space4),
+                              Text(
+                                state.errors[RequestField.area]!,
+                                style: AppTypography.caption
+                                    .copyWith(color: colors.rust),
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                      if (state.errors[RequestField.items] != null) ...[
-                        const SizedBox(height: AppTokens.space8),
-                        Text(
-                          state.errors[RequestField.items]!,
-                          style: AppTypography.caption
-                              .copyWith(color: colors.rust),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(height: AppTokens.space8),
+                      const LedgerRow(label: 'City', value: 'Islamabad'),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppTokens.space24),
-                const SectionHeader(kicker: 'NOTES', title: 'Notes'),
-                const SizedBox(height: AppTokens.space12),
-                AppTextField(
-                  label: 'Notes (optional)',
-                  controller: _notesController,
-                  maxLines: 3,
-                  maxLength: 300,
-                  enabled: !state.submitting,
-                  onChanged: (value) => _controller(ref).setNotes(value),
+                const SizedBox(height: AppTokens.space16),
+                _FormCard(
+                  title: 'When',
+                  child: Focus(
+                    focusNode: _scheduleFocus,
+                    skipTraversal: true,
+                    onFocusChange: (focused) {
+                      if (!focused) _controller(ref).validateSchedule();
+                    },
+                    child: Column(
+                      key: _scheduleKey,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        IgnorePointer(
+                          ignoring: state.submitting,
+                          child: SlotPicker(
+                            date: state.date,
+                            slot: state.slot,
+                            onChanged: (date, slot) =>
+                                _controller(ref).setSchedule(date, slot),
+                          ),
+                        ),
+                        if (state.errors[RequestField.date] != null) ...[
+                          const SizedBox(height: AppTokens.space8),
+                          Text(
+                            state.errors[RequestField.date]!,
+                            style: AppTypography.caption
+                                .copyWith(color: colors.rust),
+                          ),
+                        ],
+                        if (state.errors[RequestField.slot] != null) ...[
+                          const SizedBox(height: AppTokens.space4),
+                          Text(
+                            state.errors[RequestField.slot]!,
+                            style: AppTypography.caption
+                                .copyWith(color: colors.rust),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: AppTokens.space24),
-                SummaryBlock(
-                  itemCount: state.items.length,
-                  totalGrams: totalGrams,
-                  estimatePaisa: estimatePaisa,
-                  area: state.area,
-                  addressLine: state.address.trim().isEmpty
-                      ? null
-                      : state.address.trim(),
-                  pickupLabel: state.date == null || state.slot == null
-                      ? null
-                      : Dates.formatPickup(state.date!, state.slot!),
-                  notes: state.notes.trim().isEmpty ? null : state.notes.trim(),
+                const SizedBox(height: AppTokens.space16),
+                _FormCard(
+                  title: 'Materials',
+                  child: Focus(
+                    focusNode: _itemsFocus,
+                    skipTraversal: true,
+                    onFocusChange: (focused) {
+                      if (!focused) _controller(ref).validateItems();
+                    },
+                    child: Column(
+                      key: _itemsKey,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (state.items.isEmpty)
+                          _EmptyMaterials(
+                            onAdd: _openPicker,
+                            onEstimate: () => context.push(AppRoutes.estimate),
+                          )
+                        else ...[
+                          for (var i = 0; i < state.items.length; i++) ...[
+                            if (i > 0) const PerforatedDivider(),
+                            if (byId[state.items[i].materialId]
+                                case final material?)
+                              _RequestItemTile(
+                                material: material,
+                                grams: state.items[i].grams,
+                                onGramsChanged: (grams) => _controller(ref)
+                                    .setGrams(material.id, grams),
+                                onRemove: () => _controller(ref)
+                                    .removeMaterial(material.id),
+                              ),
+                          ],
+                          const SizedBox(height: AppTokens.space12),
+                          SecondaryButton(
+                            label: 'Add material',
+                            icon: Icons.add,
+                            onPressed: _openPicker,
+                          ),
+                        ],
+                        if (state.errors[RequestField.items] != null) ...[
+                          const SizedBox(height: AppTokens.space8),
+                          Text(
+                            state.errors[RequestField.items]!,
+                            style: AppTypography.caption
+                                .copyWith(color: colors.rust),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTokens.space16),
+                _FormCard(
+                  title: 'Notes',
+                  child: AppTextField(
+                    label: 'Notes (optional)',
+                    controller: _notesController,
+                    maxLines: 3,
+                    maxLength: 300,
+                    enabled: !state.submitting,
+                    onChanged: (value) => _controller(ref).setNotes(value),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+        Container(
+          decoration: BoxDecoration(
+            color: colors.paperRaised,
+            border: Border(top: BorderSide(color: colors.rule)),
           ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const PerforatedDivider(),
-                const SizedBox(height: AppTokens.space12),
-                if (failure != null) ...[
-                  _FailureBanner(
-                    failure: failure,
-                    actionLabel: _failureActionLabel(failure),
-                    onAction: switch (failure.code) {
-                      'PRICE_MISSING' => _refreshRates,
-                      'INVALID_DATE' ||
-                      'INVALID_SLOT' ||
-                      'INVALID_QUANTITY' ||
-                      'AUTH_REQUIRED' =>
-                        null,
-                      _ when failure.isRetryable => _retrySubmit,
-                      _ => null,
-                    },
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                ],
-                PrimaryButton(
-                  label: 'Send request',
-                  loading: state.submitting,
-                  onPressed: state.submitting ? null : _submit,
+          child: SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTokens.gutter,
+                  AppTokens.space12,
+                  AppTokens.gutter,
+                  AppTokens.space12,
                 ),
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (failure != null) ...[
+                      StatusBanner(
+                        tone: BannerTone.error,
+                        message: failure.message,
+                        actionLabel: _failureActionLabel(failure),
+                        onAction: switch (failure.code) {
+                          'PRICE_MISSING' => _refreshRates,
+                          'INVALID_DATE' ||
+                          'INVALID_SLOT' ||
+                          'INVALID_QUANTITY' ||
+                          'AUTH_REQUIRED' =>
+                            null,
+                          _ when failure.isRetryable => _retrySubmit,
+                          _ => null,
+                        },
+                      ),
+                      const SizedBox(height: AppTokens.space12),
+                    ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked = constraints.maxWidth < 420 ||
+                            MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                        final total = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Estimated total',
+                              style: AppTypography.caption
+                                  .copyWith(color: colors.inkMuted),
+                            ),
+                            const SizedBox(height: 2),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: AppTokens.space8,
+                              children: [
+                                MoneyText(
+                                  paisa: estimatePaisa,
+                                  style: MoneyStyle.hero,
+                                ),
+                                Text(
+                                  '${state.items.length} '
+                                  '${state.items.length == 1 ? 'material' : 'materials'} '
+                                  '\\u00b7 ${Weight.formatGrams(totalGrams)}',
+                                  style: AppTypography.caption
+                                      .copyWith(color: colors.inkMuted),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                        if (stacked) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              total,
+                              const SizedBox(height: AppTokens.space12),
+                              PrimaryButton(
+                                label: 'Confirm request',
+                                loading: state.submitting,
+                                onPressed: state.submitting ? null : _submit,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: total),
+                            const SizedBox(width: AppTokens.space12),
+                            PrimaryButton(
+                              label: 'Confirm request',
+                              loading: state.submitting,
+                              expand: false,
+                              onPressed: state.submitting ? null : _submit,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -505,14 +583,40 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
               avatar: const Icon(Icons.bookmark_border, size: 18),
               label: Text(address.label),
               onPressed: () => _applySavedAddress(address),
-              backgroundColor: colors.paperRaised,
+              backgroundColor: colors.paper,
               side: BorderSide(color: colors.rule),
               tooltip: 'Use ${address.label}: ${address.addressLine}',
             ),
         ],
       ),
-      const SizedBox(height: AppTokens.space12),
+      const SizedBox(height: AppTokens.space16),
     ];
+  }
+}
+
+class _FormCard extends StatelessWidget {
+  const _FormCard({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: AppTypography.label.copyWith(color: colors.moss),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          child,
+        ],
+      ),
+    );
   }
 }
 
@@ -526,38 +630,30 @@ class _EmptyMaterials extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Add materials',
-            style: AppTypography.title.copyWith(color: colors.ink),
-          ),
-          const SizedBox(height: AppTokens.space4),
-          Text(
-            'Pick the materials and weights for this pickup.',
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space12),
-          SecondaryButton(
-            label: 'Add material',
-            icon: Icons.add,
-            onPressed: onAdd,
-          ),
-          const SizedBox(height: AppTokens.space8),
-          SecondaryButton(
-            label: 'Estimate value',
-            onPressed: onEstimate,
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Add materials',
+          style: AppTypography.title.copyWith(color: colors.ink),
+        ),
+        const SizedBox(height: AppTokens.space4),
+        Text(
+          'Pick the materials and weights for this pickup.',
+          style: AppTypography.body.copyWith(color: colors.inkSoft),
+        ),
+        const SizedBox(height: AppTokens.space12),
+        SecondaryButton(
+          label: 'Add material',
+          icon: Icons.add,
+          onPressed: onAdd,
+        ),
+        const SizedBox(height: AppTokens.space8),
+        SecondaryButton(
+          label: 'Estimate value',
+          onPressed: onEstimate,
+        ),
+      ],
     );
   }
 }
@@ -590,13 +686,8 @@ class _RequestItemTile extends StatelessWidget {
     );
     final totalValue = MoneyText(paisa: lineTotal);
 
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -612,9 +703,7 @@ class _RequestItemTile extends StatelessWidget {
                       style: AppTypography.title.copyWith(color: colors.ink),
                     ),
                     const SizedBox(height: AppTokens.space4),
-                    PriceTag(
-                      pricePerKgPaisa: material.pricePerKgPaisa,
-                    ),
+                    PriceTag(pricePerKgPaisa: material.pricePerKgPaisa),
                   ],
                 ),
               ),
@@ -649,69 +738,6 @@ class _RequestItemTile extends StatelessWidget {
               ],
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _FailureBanner extends StatelessWidget {
-  const _FailureBanner({
-    required this.failure,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  final AppFailure failure;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(AppTokens.space12),
-        decoration: BoxDecoration(
-          color: colors.rustSoft,
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-          border: Border(left: BorderSide(color: colors.rust, width: 2)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, size: 20, color: colors.rust),
-            const SizedBox(width: AppTokens.space8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    failure.message,
-                    style: AppTypography.body.copyWith(color: colors.rust),
-                  ),
-                  if (actionLabel != null && onAction != null)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: onAction,
-                        style: TextButton.styleFrom(
-                          foregroundColor: colors.rust,
-                          minimumSize: const Size(48, 48),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTokens.space8,
-                          ),
-                          textStyle: AppTypography.bodyStrong,
-                        ),
-                        child: Text(actionLabel!),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

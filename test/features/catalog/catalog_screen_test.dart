@@ -34,9 +34,20 @@ List<String> _rowNames(WidgetTester tester) => tester
     .map((row) => row.material.name)
     .toList();
 
-Future<void> _chooseSort(WidgetTester tester, String label) async {
-  await tester.tap(find.byType(DropdownButton<CatalogSort>));
+Future<void> _tapChip(WidgetTester tester, String label) async {
+  await tester.ensureVisible(find.text(label));
   await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSortSheet(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Sort by'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _chooseSort(WidgetTester tester, String label) async {
+  await _openSortSheet(tester);
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }
@@ -87,6 +98,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Scrap rates'), findsOneWidget);
     expect(find.byType(MaterialRow), findsNWidgets(8));
     expect(find.text('Newspaper'), findsOneWidget);
     expect(
@@ -101,7 +113,13 @@ void main() {
         .map((tag) => tag.pricePerKgPaisa)
         .toList();
     expect(prices, [3000, 2200, 6000, 3500, 32000, 9000, 200, 15000]);
-    expect(find.textContaining('updated'), findsNWidgets(8));
+    expect(
+      find.descendant(
+        of: find.byType(MaterialRow),
+        matching: find.textContaining('updated'),
+      ),
+      findsNWidgets(8),
+    );
   });
 
   testWidgets('search with no match shows the empty state and can be cleared',
@@ -141,8 +159,7 @@ void main() {
       'E-waste',
     ]);
 
-    await tester.tap(find.byType(DropdownButton<CatalogSort>));
-    await tester.pumpAndSettle();
+    await _openSortSheet(tester);
     expect(find.text('Listed order'), findsWidgets);
     expect(find.text('Name (A–Z)'), findsOneWidget);
     expect(find.text('Price: high to low'), findsOneWidget);
@@ -192,8 +209,14 @@ void main() {
     await tester.pumpWidget(_app(FakeCatalogRepository(materials: materials)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Price list refreshed'), findsOneWidget);
-    expect(find.textContaining('updated'), findsNWidgets(3));
+    expect(find.textContaining('Rates updated'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MaterialRow),
+        matching: find.textContaining('updated'),
+      ),
+      findsNWidgets(3),
+    );
 
     await _chooseSort(tester, 'Recently updated');
     expect(_rowNames(tester), [
@@ -234,18 +257,56 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Metal'));
-    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Metal');
 
     expect(find.byType(MaterialRow), findsNWidgets(2));
     expect(find.text('Aluminium'), findsOneWidget);
     expect(find.text('Iron / steel'), findsOneWidget);
     expect(find.text('Newspaper'), findsNothing);
 
-    await tester.tap(find.text('Glass'));
-    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Glass');
 
     expect(find.byType(MaterialRow), findsOneWidget);
     expect(find.text('Glass bottles'), findsOneWidget);
+  });
+
+  testWidgets(
+      'new categories filter, search finds copper wire and batteries show a safety note',
+      (tester) async {
+    final materials = [
+      ..._materials,
+      _material('m9', 'Cotton rags', 'textile', 1500,
+          description: 'Old cotton clothes and rags, clean and dry.'),
+      _material('m10', 'Copper wire', 'metal', 95000,
+          slug: 'copper-wire', description: 'Copper wire, dry and coiled.'),
+      _material('m11', 'Lead-acid battery', 'battery', 12000,
+          description: 'Keep intact, tape terminals, do not puncture.'),
+    ];
+    await tester.pumpWidget(
+      _app(FakeCatalogRepository(materials: materials)),
+    );
+    await tester.pumpAndSettle();
+
+    // Grouped "All" view lists every category heading.
+    expect(find.text('TEXTILE'), findsOneWidget);
+    expect(find.text('BATTERIES'), findsOneWidget);
+
+    await _tapChip(tester, 'Textile');
+    expect(find.byType(MaterialRow), findsOneWidget);
+    expect(find.text('Cotton rags'), findsOneWidget);
+    expect(find.text('Newspaper'), findsNothing);
+
+    await _tapChip(tester, 'All');
+    await tester.enterText(find.byType(TextField).first, 'copper wire');
+    await tester.pumpAndSettle();
+    expect(find.text('Copper wire'), findsOneWidget);
+    expect(find.byType(MaterialRow), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Batteries');
+
+    expect(find.text('Lead-acid battery'), findsOneWidget);
+    expect(find.textContaining('Batteries are hazardous'), findsOneWidget);
   });
 }

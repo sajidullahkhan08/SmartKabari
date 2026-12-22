@@ -57,8 +57,6 @@ class MaterialDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(materialDetailProvider(materialId));
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
 
     return PaperScaffold(
       appBar: AppBar(
@@ -85,71 +83,136 @@ class MaterialDetailScreen extends ConsumerWidget {
                 : null,
           );
         },
-        data: (material) => ListView(
-          children: [
-            Text(
-              categoryLabel(material.category).toUpperCase(),
-              style: AppTypography.label.copyWith(color: colors.ochreInk),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            Text(
-              material.name,
-              style: AppTypography.display.copyWith(color: colors.ink),
-            ),
-            const SizedBox(height: AppTokens.space16),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: AppTokens.space4,
-              children: [
-                MoneyText(
-                  paisa: material.pricePerKgPaisa,
-                  style: MoneyStyle.hero,
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppTokens.space4),
-                  child: Text(
-                    '/kg',
-                    style: AppTypography.bodyStrong
-                        .copyWith(color: colors.inkSoft),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppTokens.space8),
-            Text(
-              'Reference price · updated ${relativePriceAge(material.updatedAt)}',
-              style: AppTypography.caption.copyWith(color: colors.inkMuted),
-            ),
-            if (material.description != null &&
-                material.description!.trim().isNotEmpty) ...[
-              const SizedBox(height: AppTokens.space24),
-              Text(
-                material.description!.trim(),
-                style: AppTypography.body.copyWith(color: colors.inkSoft),
-              ),
-            ],
-            const SizedBox(height: AppTokens.space24),
-            _PriceExample(material: material),
-            const SizedBox(height: AppTokens.space16),
-            _AcceptanceCard(material: material),
-            const SizedBox(height: AppTokens.space24),
-            const InfoNote(
-              text:
-                  'Final price is based on the weight recorded at pickup. This is a reference rate.',
-            ),
-            const SizedBox(height: AppTokens.space24),
-            PrimaryButton(
-              label: 'Estimate with this',
-              onPressed: () => context.pop(material),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            SecondaryButton(
-              label: 'Add to estimate',
-              onPressed: () => context.pop(material),
-            ),
-          ],
+        data: (material) => _MaterialBody(
+          material: material,
+          onEstimate: () => context.pop(material),
         ),
       ),
+    );
+  }
+}
+
+class _MaterialBody extends StatelessWidget {
+  const _MaterialBody({required this.material, required this.onEstimate});
+
+  final Material material;
+  final VoidCallback onEstimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    final description = material.description?.trim();
+    final safetyNote = categorySafetyNote(material.category);
+    return ListView(
+      padding: const EdgeInsets.only(top: AppTokens.space4, bottom: 32),
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: colors.mossSoft,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      categoryIcon(material.category),
+                      size: 24,
+                      color: colors.moss,
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.space12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          categoryLabel(material.category).toUpperCase(),
+                          style:
+                              AppTypography.label.copyWith(color: colors.moss),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          material.name,
+                          style: AppTypography.h2.copyWith(color: colors.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTokens.space16),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: AppTokens.space4,
+                children: [
+                  MoneyText(
+                    paisa: material.pricePerKgPaisa,
+                    style: MoneyStyle.hero,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppTokens.space4),
+                    child: Text(
+                      '/kg',
+                      style: AppTypography.bodyStrong
+                          .copyWith(color: colors.inkSoft),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTokens.space8),
+              Text(
+                'Reference price \u00b7 updated ${relativePriceAge(material.updatedAt)}',
+                style: AppTypography.caption.copyWith(color: colors.inkMuted),
+              ),
+              if (description != null && description.isNotEmpty) ...[
+                const SizedBox(height: AppTokens.space12),
+                Text(
+                  description,
+                  style: AppTypography.body.copyWith(color: colors.inkSoft),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTokens.space16),
+        _PriceExample(material: material),
+        const SizedBox(height: AppTokens.space12),
+        _AcceptanceCard(material: material),
+        if (safetyNote != null) ...[
+          const SizedBox(height: AppTokens.space12),
+          InfoNote(
+            text: safetyNote,
+            icon: material.category == 'battery'
+                ? Icons.warning_amber_outlined
+                : Icons.info_outline,
+          ),
+        ],
+        const SizedBox(height: AppTokens.space12),
+        const InfoNote(
+          text:
+              'Final price is based on the weight recorded at pickup. This is a reference rate.',
+        ),
+        const SizedBox(height: AppTokens.space24),
+        PrimaryButton(
+          label: 'Estimate value',
+          icon: Icons.calculate_outlined,
+          expand: true,
+          onPressed: onEstimate,
+        ),
+        const SizedBox(height: AppTokens.space12),
+        SecondaryButton(
+          label: 'Add to estimate',
+          expand: true,
+          onPressed: onEstimate,
+        ),
+      ],
     );
   }
 }
@@ -163,19 +226,13 @@ class _PriceExample extends StatelessWidget {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final tenKgPaisa = material.pricePerKgPaisa * 10;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'PRICE EXAMPLE',
-            style: AppTypography.label.copyWith(color: colors.ochreInk),
+            style: AppTypography.label.copyWith(color: colors.moss),
           ),
           const SizedBox(height: AppTokens.space8),
           Text(
@@ -189,7 +246,7 @@ class _PriceExample extends StatelessWidget {
           ),
           const SizedBox(height: AppTokens.space4),
           Text(
-            'Example only — final amount uses the weight recorded at pickup.',
+            'Example only \u2014 final amount uses the weight recorded at pickup.',
             style: AppTypography.caption.copyWith(color: colors.inkMuted),
           ),
         ],
@@ -210,26 +267,42 @@ class _AcceptanceCard extends StatelessWidget {
     if (name.contains('cardboard')) {
       return const ['Dry cardboard boxes', 'Flattened cartons'];
     }
-    if (material.category == 'paper') {
-      return const ['Clean paper and notebooks', 'Dry paper bundles'];
-    }
-    if (name.contains('bottle') && material.category == 'plastic') {
-      return const ['PET and plastic bottles', 'Rinsed and drained'];
-    }
-    if (material.category == 'plastic') {
-      return const ['Clean hard plastic', 'Rinsed containers'];
-    }
-    if (material.category == 'metal') {
-      return const ['Clean iron, steel and aluminium', 'Dry scrap metal'];
-    }
-    if (material.category == 'glass') {
-      return const ['Whole bottles and jars', 'Rinsed glass'];
-    }
-    if (material.category == 'e_waste') {
-      return const [
-        'Wire, chargers and circuit boards',
-        'Small appliances and parts'
-      ];
+    switch (material.category) {
+      case 'paper':
+        return const ['Clean paper and notebooks', 'Dry paper bundles'];
+      case 'plastic':
+        if (name.contains('bottle')) {
+          return const ['PET and plastic bottles', 'Rinsed and drained'];
+        }
+        return const ['Clean hard plastic', 'Rinsed containers'];
+      case 'metal':
+        return const ['Clean iron, steel and aluminium', 'Dry scrap metal'];
+      case 'glass':
+        return const ['Whole bottles and jars', 'Rinsed glass'];
+      case 'e_waste':
+        return const [
+          'Wire, chargers and circuit boards',
+          'Small appliances and parts',
+        ];
+      case 'textile':
+        return const [
+          'Clean, dry clothes and fabric',
+          'Bagged rags and textiles'
+        ];
+      case 'rubber':
+        return const ['Whole tyres, tubes and mats', 'Clean, dry rubber'];
+      case 'battery':
+        return const [
+          'Intact lead-acid, UPS and lithium-ion batteries',
+          'Terminals taped, no leaks',
+        ];
+      case 'organic':
+        return const [
+          'Kitchen and garden waste',
+          'Used cooking oil in a sealed container',
+        ];
+      case 'construction':
+        return const ['Bricks, rubble and tiles', 'Clean, sorted offcuts'];
     }
     return const ['Clean, dry material sorted by type'];
   }
@@ -239,29 +312,42 @@ class _AcceptanceCard extends StatelessWidget {
     if (name.contains('newspaper')) {
       return const ['Wet or oily paper', 'Tissues and food-soiled paper'];
     }
-    if (material.category == 'paper') {
-      return const [
-        'Soiled, wet or laminated paper',
-        'Waxed or food packaging'
-      ];
-    }
-    if (material.category == 'plastic') {
-      return const ['Oily or food-soiled containers', 'Mixed dirty plastic'];
-    }
-    if (material.category == 'metal') {
-      return const [
-        'Sealed gas cylinders',
-        'Leaking or pressurised containers'
-      ];
-    }
-    if (material.category == 'glass') {
-      return const [
-        'Loose sharp shards without a container',
-        'Mirrors and window glass'
-      ];
-    }
-    if (material.category == 'e_waste') {
-      return const ['Leaking or swollen batteries', 'Large appliances'];
+    switch (material.category) {
+      case 'paper':
+        return const [
+          'Soiled, wet or laminated paper',
+          'Waxed or food packaging',
+        ];
+      case 'plastic':
+        return const ['Oily or food-soiled containers', 'Mixed dirty plastic'];
+      case 'metal':
+        return const [
+          'Sealed gas cylinders',
+          'Leaking or pressurised containers',
+        ];
+      case 'glass':
+        return const [
+          'Loose sharp shards without a container',
+          'Mirrors and window glass',
+        ];
+      case 'e_waste':
+        return const ['Leaking or swollen batteries', 'Large appliances'];
+      case 'textile':
+        return const ['Wet, oily or mouldy fabric', 'Mixed non-textile waste'];
+      case 'rubber':
+        return const [
+          'Oil-soaked or burnt rubber',
+          'Mixed with plastic or wood'
+        ];
+      case 'battery':
+        return const [
+          'Swollen, punctured or leaking batteries',
+          'Loose wet-cell acid',
+        ];
+      case 'organic':
+        return const ['Plastic or mixed rubbish', 'Toxic or chemical waste'];
+      case 'construction':
+        return const ['Asbestos or insulation', 'Mixed debris with plastic'];
     }
     return const ['Soiled, mixed or hazardous items'];
   }
@@ -279,9 +365,11 @@ class _AcceptanceCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: accent),
                 const SizedBox(width: AppTokens.space4),
-                Text(
-                  title,
-                  style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                  ),
                 ),
               ],
             ),
@@ -290,30 +378,29 @@ class _AcceptanceCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: AppTokens.space4),
                 child: Text(
-                  '• $item',
+                  '\u2022 $item',
                   style: AppTypography.body.copyWith(color: colors.inkSoft),
                 ),
               ),
           ],
         );
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'WHAT WE ACCEPT',
-            style: AppTypography.label.copyWith(color: colors.ochreInk),
+            style: AppTypography.label.copyWith(color: colors.moss),
           ),
           const SizedBox(height: AppTokens.space8),
           group('We accept', _accept, colors.moss, Icons.check_circle_outline),
           const SizedBox(height: AppTokens.space8),
-          group("We don't accept", _reject, colors.rust, Icons.cancel_outlined),
+          group(
+            "We don't accept",
+            _reject,
+            colors.rust,
+            Icons.cancel_outlined,
+          ),
         ],
       ),
     );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Type scale from master §8.2.
+/// Type scale from master §8.2 plus the redesign button role.
 abstract final class AppTypography {
   static const _tabular = [FontFeature.tabularFigures()];
 
@@ -35,7 +35,13 @@ abstract final class AppTypography {
         height: 22 / 15,
         fontWeight: FontWeight.w400,
       );
-  static TextStyle get bodyStrong => body.copyWith(fontWeight: FontWeight.w500);
+  static TextStyle get bodyStrong => body.copyWith(fontWeight: FontWeight.w600);
+  static TextStyle get button => const TextStyle(
+        fontFamily: 'InterTight',
+        fontSize: 15,
+        height: 20 / 15,
+        fontWeight: FontWeight.w600,
+      );
   static TextStyle get label => const TextStyle(
         fontFamily: 'IBMPlexMono',
         fontSize: 12,

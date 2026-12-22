@@ -155,6 +155,8 @@ void main() {
     expect(find.text('Assalam-o-Alaikum, Ayesha'), findsOneWidget);
 
     catalog.failure = null;
+    await tester.ensureVisible(find.text('Retry'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('Newspaper'), findsOneWidget);
@@ -167,6 +169,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('SK-261210-0001'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('SK-261210-0001'));
     await tester.pumpAndSettle();
     expect(find.text('Pickup details'), findsOneWidget);

@@ -38,39 +38,23 @@ class WelcomeScreen extends ConsumerWidget {
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     return PaperScaffold(
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: AppTokens.space24),
+        padding: const EdgeInsets.only(top: AppTokens.space24, bottom: 32),
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.moss,
-                  borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-                  border: Border.all(color: colors.ink),
-                ),
-                child: Icon(
-                  Icons.recycling,
-                  color: colors.isDark ? colors.paper : colors.paperRaised,
-                ),
-              ),
-              const SizedBox(width: AppTokens.space12),
-              Text(
-                'SmartKabari',
-                style: AppTypography.h1.copyWith(color: colors.ink),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTokens.space12),
+          const Center(child: BrandMark.emblem(size: 120)),
+          const SizedBox(height: AppTokens.space16),
           Text(
-            'Scrap pickup, weighed honestly.',
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
+            'SmartKabari',
+            textAlign: TextAlign.center,
+            style: AppTypography.display.copyWith(color: colors.ink),
+          ),
+          const SizedBox(height: AppTokens.space4),
+          Text(
+            BrandMark.tagline,
+            textAlign: TextAlign.center,
+            style: AppTypography.label.copyWith(color: colors.moss),
           ),
           const SizedBox(height: AppTokens.space24),
-          WeighSlipCard(
-            slipNo: 'WELCOME',
+          AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -80,15 +64,16 @@ class WelcomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppTokens.space8),
                 Text(
-                  'See per-kg rates, book a pickup in a two-hour window, and '
-                  'watch every material get weighed on a digital slip before '
-                  'you are paid in cash.',
+                  'See per-kg rates, book a pickup in a 3-hour window '
+                  '(9 am\u201312 pm, 12\u20133 pm or 3\u20136 pm), and watch '
+                  'every material get weighed on a digital slip before you are '
+                  'paid in cash.',
                   style: AppTypography.body.copyWith(color: colors.inkSoft),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppTokens.space24),
+          const SizedBox(height: AppTokens.space16),
           _RoleCard(
             icon: Icons.home_work_outlined,
             kicker: 'FOR HOUSEHOLDS & SHOPS',
@@ -123,7 +108,7 @@ class WelcomeScreen extends ConsumerWidget {
           const SizedBox(height: AppTokens.space8),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: AppTokens.space8,
+            spacing: AppTokens.space4,
             children: [
               TextButton(
                 onPressed: () => context.push(AppRoutes.help),
@@ -170,19 +155,22 @@ class _RoleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space16),
-      decoration: BoxDecoration(
-        color: colors.paperRaised,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
-      ),
+    return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: colors.ochreInk, size: 28),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.mossSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: colors.moss, size: 20),
+              ),
               const SizedBox(width: AppTokens.space12),
               Expanded(
                 child: Column(
@@ -190,9 +178,9 @@ class _RoleCard extends StatelessWidget {
                   children: [
                     Text(
                       kicker,
-                      style:
-                          AppTypography.label.copyWith(color: colors.ochreInk),
+                      style: AppTypography.label.copyWith(color: colors.moss),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       title,
                       style: AppTypography.title.copyWith(color: colors.ink),
@@ -202,16 +190,19 @@ class _RoleCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppTokens.space8),
+          const SizedBox(height: AppTokens.space12),
           Text(
             body,
             style: AppTypography.body.copyWith(color: colors.inkSoft),
           ),
           const SizedBox(height: AppTokens.space16),
-          PrimaryButton(label: primaryLabel, onPressed: onPrimary),
+          PrimaryButton(
+            label: primaryLabel,
+            expand: true,
+            onPressed: onPrimary,
+          ),
           const SizedBox(height: AppTokens.space4),
-          Align(
-            alignment: Alignment.center,
+          Center(
             child: TextButton(
               onPressed: onSecondary,
               style: TextButton.styleFrom(

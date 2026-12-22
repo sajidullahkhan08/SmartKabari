@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:smartkabari/core/error/app_failure.dart';
 import 'package:smartkabari/domain/enums.dart';
 import 'package:smartkabari/domain/inputs/create_booking_input.dart';
@@ -341,6 +343,8 @@ class FakeProfileRepository implements ProfileRepository {
   FakeProfileRepository(this.profile);
   Profile? profile;
   AppFailure? failure;
+  AppFailure? avatarFailure;
+  String? avatarUrlValue;
   final calls = <String>[];
   final _controller = StreamController<Profile?>.broadcast();
   void _fail() {
@@ -369,6 +373,35 @@ class FakeProfileRepository implements ProfileRepository {
     _fail();
     return profile!;
   }
+
+  @override
+  Future<void> uploadAvatar({
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    calls.add('uploadAvatar');
+    if (avatarFailure != null) throw avatarFailure!;
+    final current = profile;
+    if (current != null) {
+      profile = current.copyWith(
+        avatarPath: '${current.id}/avatar-1.jpg',
+        avatarUpdatedAt: DateTime.now(),
+      );
+    }
+  }
+
+  @override
+  Future<void> removeAvatar() async {
+    calls.add('removeAvatar');
+    if (avatarFailure != null) throw avatarFailure!;
+    final current = profile;
+    if (current != null) {
+      profile = current.copyWith(avatarPath: null, avatarUpdatedAt: null);
+    }
+  }
+
+  @override
+  Future<String?> avatarUrl(String path) async => avatarUrlValue;
 
   @override
   Stream<Profile?> watchMyProfile() => _controller.stream;

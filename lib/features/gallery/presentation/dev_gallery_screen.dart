@@ -58,6 +58,7 @@ class _DevGalleryScreenState extends State<DevGalleryScreen> {
   String? _area = 'G-11';
   DateTime? _date = DateTime(2026, 12, 6);
   PickupSlot? _slot = Slots.all.first;
+  int _segment = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +107,19 @@ class _DevGalleryScreenState extends State<DevGalleryScreen> {
                   ],
                 ),
                 const SizedBox(height: AppTokens.space32),
+                const SectionHeader(kicker: 'BRAND', title: 'Logo'),
+                const SizedBox(height: AppTokens.space12),
+                const Wrap(
+                  spacing: AppTokens.space24,
+                  runSpacing: AppTokens.space16,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    BrandMark.emblem(size: 56),
+                    BrandMark.wordmark(size: 48),
+                    BrandMark.hero(size: 120),
+                  ],
+                ),
+                const SizedBox(height: AppTokens.space32),
                 const SectionHeader(kicker: 'TYPE', title: 'Type scale'),
                 const SizedBox(height: AppTokens.space12),
                 _TypeRow(name: 'display', style: AppTypography.display),
@@ -142,6 +156,45 @@ class _DevGalleryScreenState extends State<DevGalleryScreen> {
                   label: 'Danger action',
                   danger: true,
                   onPressed: null,
+                ),
+                const SizedBox(height: AppTokens.space16),
+                SegmentedControl<int>(
+                  semanticLabel: 'Sample segments',
+                  value: _segment,
+                  options: const [
+                    (value: 0, label: 'Pending'),
+                    (value: 1, label: 'Active'),
+                    (value: 2, label: 'Suspended'),
+                  ],
+                  onChanged: (value) => setState(() => _segment = value),
+                ),
+                const SizedBox(height: AppTokens.space16),
+                ActionGrid(
+                  columns: 2,
+                  children: [
+                    ActionTile(
+                      icon: Icons.local_shipping_outlined,
+                      label: 'Request pickup',
+                      primary: true,
+                      onTap: () {},
+                    ),
+                    ActionTile(
+                      icon: Icons.receipt_long_outlined,
+                      label: 'My pickups',
+                      badge: '2',
+                      onTap: () {},
+                    ),
+                    ActionTile(
+                      icon: Icons.sell_outlined,
+                      label: 'Today’s rates',
+                      onTap: () {},
+                    ),
+                    ActionTile(
+                      icon: Icons.history,
+                      label: 'Activity',
+                      onTap: () {},
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppTokens.space32),
                 const SectionHeader(kicker: 'INPUTS', title: 'Fields'),
@@ -184,6 +237,68 @@ class _DevGalleryScreenState extends State<DevGalleryScreen> {
                     for (final status in BookingStatus.values)
                       StampChip(status: status),
                   ],
+                ),
+                const SizedBox(height: AppTokens.space12),
+                Wrap(
+                  spacing: AppTokens.space8,
+                  runSpacing: AppTokens.space12,
+                  children: [
+                    for (final status in AccountStatus.values)
+                      StampChip.account(accountStatus: status, compact: true),
+                  ],
+                ),
+                const SizedBox(height: AppTokens.space16),
+                Wrap(
+                  spacing: AppTokens.space12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const ProfileAvatar(
+                      initials: 'SK',
+                      size: 32,
+                      semanticLabel: 'Initials avatar, small',
+                    ),
+                    const ProfileAvatar(
+                      initials: 'AK',
+                      size: 48,
+                      semanticLabel: 'Initials avatar, medium',
+                    ),
+                    ProfileAvatar(
+                      initials: initialsFor('Sajidullah Khan'),
+                      size: 72,
+                      showCameraBadge: true,
+                      onTap: () {},
+                      semanticLabel: 'Editable avatar',
+                    ),
+                    const ProfileAvatar(
+                      initials: 'UP',
+                      size: 48,
+                      uploading: true,
+                      semanticLabel: 'Avatar uploading',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppTokens.space16),
+                const StatusBanner(
+                  tone: BannerTone.info,
+                  title: 'Rates updated',
+                  message: 'Reference prices were refreshed this morning.',
+                ),
+                const SizedBox(height: AppTokens.space8),
+                const StatusBanner(
+                  tone: BannerTone.success,
+                  message: 'Weights confirmed. Receipt ready.',
+                ),
+                const SizedBox(height: AppTokens.space8),
+                const StatusBanner(
+                  tone: BannerTone.warning,
+                  message: 'Batteries are hazardous: keep them intact.',
+                ),
+                const SizedBox(height: AppTokens.space8),
+                StatusBanner(
+                  tone: BannerTone.error,
+                  message: 'Could not load today’s rates.',
+                  actionLabel: 'Retry',
+                  onAction: () {},
                 ),
                 const SizedBox(height: AppTokens.space32),
                 const SectionHeader(

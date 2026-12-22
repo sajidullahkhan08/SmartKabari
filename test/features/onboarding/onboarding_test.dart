@@ -184,7 +184,7 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Book a two-hour window'), findsOneWidget);
+    expect(find.text('Book a 3-hour window'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

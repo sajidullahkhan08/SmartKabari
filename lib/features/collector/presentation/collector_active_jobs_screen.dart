@@ -65,8 +65,11 @@ class _CollectorActiveJobsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(kicker: 'ASSIGNED', title: 'Active pickups'),
-          const SizedBox(height: AppTokens.space12),
+          const PageHeader(
+            kicker: 'ASSIGNED',
+            title: 'Active pickups',
+            bottomGap: AppTokens.space16,
+          ),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refresh,
@@ -99,6 +102,7 @@ class _CollectorActiveJobsScreenState
                   }
                   return ListView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.only(bottom: AppTokens.space24),
                     itemCount: list.length,
                     itemBuilder: (context, index) {
                       final job = list[index];
@@ -145,72 +149,75 @@ class _ActiveJobCard extends StatelessWidget {
           '${job.status.label}. $amountLabel ${Money.format(amount)}. '
           '${next == null ? '' : next.label}',
       excludeSemantics: true,
-      child: Material(
-        color: colors.paperRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-          side: BorderSide(color: colors.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.all(AppTokens.space16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      child: AppCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(AppTokens.space16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          job.area,
-                          style:
-                              AppTypography.title.copyWith(color: colors.ink),
-                        ),
+                      Text(
+                        job.area,
+                        style: AppTypography.title.copyWith(color: colors.ink),
                       ),
-                      const SizedBox(width: AppTokens.space8),
-                      StampChip(status: job.status, compact: true),
-                    ],
-                  ),
-                  const SizedBox(height: AppTokens.space4),
-                  Text(
-                    job.slipNo,
-                    style: AppTypography.label.copyWith(color: colors.inkSoft),
-                  ),
-                  const SizedBox(height: AppTokens.space4),
-                  Text(
-                    pickup,
-                    style: AppTypography.body.copyWith(color: colors.inkSoft),
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppTokens.space8,
-                    runSpacing: AppTokens.space8,
-                    children: [
-                      NextActionChip(status: job.status),
-                      Wrap(
-                        spacing: AppTokens.space4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            amountLabel,
-                            style: AppTypography.caption
-                                .copyWith(color: colors.inkMuted),
-                          ),
-                          MoneyText(paisa: amount),
-                        ],
+                      const SizedBox(height: AppTokens.space4),
+                      Text(
+                        job.slipNo,
+                        style:
+                            AppTypography.label.copyWith(color: colors.inkSoft),
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                StampChip(status: job.status, compact: true),
+              ],
             ),
-          ),
+            const SizedBox(height: AppTokens.space8),
+            Text(
+              pickup,
+              style: AppTypography.body.copyWith(color: colors.inkSoft),
+            ),
+            const SizedBox(height: AppTokens.space12),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppTokens.space8,
+              runSpacing: AppTokens.space8,
+              children: [
+                NextActionChip(status: job.status),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          amountLabel,
+                          style: AppTypography.caption
+                              .copyWith(color: colors.inkMuted),
+                        ),
+                        MoneyText(paisa: amount),
+                      ],
+                    ),
+                    const SizedBox(width: AppTokens.space4),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 22,
+                      color: colors.inkSoft,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -47,10 +47,12 @@ void main() {
     );
 
     final node = tester.getSemantics(
-      find.byType(DropdownButtonFormField<String>),
+      find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.label == 'Area',
+      ),
     );
     expect(node.label, contains('Area'));
-    expect(node.label, contains('G-11'));
+    expect(node.value, contains('G-11'));
     handle.dispose();
   });
 }

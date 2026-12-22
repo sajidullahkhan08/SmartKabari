@@ -95,82 +95,172 @@ class HelpScreen extends ConsumerWidget {
     final role = ref.watch(currentProfileProvider).valueOrNull?.role;
     final faqs = role == UserRole.collector ? _collectorFaqs : _customerFaqs;
     final signedIn = role != null;
+    final canGoBack = Navigator.of(context).canPop();
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Help & FAQ')),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: AppTokens.space32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(kicker: 'GUIDE', title: 'Common questions'),
-          const SizedBox(height: AppTokens.space8),
-          if (role != null)
-            InfoNote(
-              text: role == UserRole.collector
-                  ? 'Showing answers for kabariwalas.'
-                  : 'Showing answers for customers.',
-            ),
-          const SizedBox(height: AppTokens.space8),
-          for (final faq in faqs)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppTokens.space8),
-              child: Theme(
-                data: Theme.of(context).copyWith(dividerColor: colors.rule),
-                child: ExpansionTile(
-                  tilePadding: const EdgeInsets.symmetric(
-                    horizontal: AppTokens.space8,
+          PageHeader(
+            kicker: 'HELP',
+            title: 'Help & FAQ',
+            onBack: canGoBack ? () => Navigator.of(context).maybePop() : null,
+            bottomGap: AppTokens.space16,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppTokens.space32),
+              children: [
+                const SectionHeader(kicker: 'GUIDE', title: 'Common questions'),
+                const SizedBox(height: AppTokens.space12),
+                if (role != null) ...[
+                  InfoNote(
+                    text: role == UserRole.collector
+                        ? 'Showing answers for kabariwalas.'
+                        : 'Showing answers for customers.',
                   ),
-                  title: Text(
-                    faq.question,
-                    style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                  const SizedBox(height: AppTokens.space12),
+                ],
+                AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space12,
+                    vertical: AppTokens.space4,
                   ),
-                  childrenPadding: const EdgeInsets.fromLTRB(
-                    AppTokens.space8,
-                    0,
-                    AppTokens.space8,
-                    AppTokens.space12,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < faqs.length; i++) ...[
+                        if (i > 0) const PerforatedDivider(),
+                        Theme(
+                          data: Theme.of(context).copyWith(
+                            dividerColor: Colors.transparent,
+                          ),
+                          child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(
+                              horizontal: AppTokens.space4,
+                            ),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                              AppTokens.space4,
+                              0,
+                              AppTokens.space4,
+                              AppTokens.space12,
+                            ),
+                            expandedCrossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            title: Text(
+                              faqs[i].question,
+                              style: AppTypography.bodyStrong
+                                  .copyWith(color: colors.ink),
+                            ),
+                            children: [
+                              Text(
+                                faqs[i].answer,
+                                style: AppTypography.body
+                                    .copyWith(color: colors.inkSoft),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      faq.answer,
-                      style: AppTypography.body.copyWith(color: colors.inkSoft),
-                    ),
-                  ],
                 ),
-              ),
+                const SizedBox(height: AppTokens.space24),
+                const SectionHeader(
+                  kicker: 'STILL STUCK?',
+                  title: 'Contact support',
+                ),
+                const SizedBox(height: AppTokens.space12),
+                const InfoNote(
+                  icon: Icons.support_agent_outlined,
+                  text:
+                      'Send us a message from the app and we will reply in your '
+                      'Activity feed. Include your slip number for pickup issues.',
+                ),
+                const SizedBox(height: AppTokens.space12),
+                if (signedIn)
+                  PrimaryButton(
+                    label: 'Contact support',
+                    icon: Icons.support_agent_outlined,
+                    onPressed: () => context.push(AppRoutes.support),
+                  )
+                else
+                  const InfoNote(
+                    icon: Icons.lock_outline,
+                    text: 'Sign in to contact support and track your requests.',
+                  ),
+                const SizedBox(height: AppTokens.space24),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space12,
+                    vertical: AppTokens.space4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _LinkRow(
+                        icon: Icons.privacy_tip_outlined,
+                        label: 'Privacy policy',
+                        onTap: () => context.push(AppRoutes.privacy),
+                      ),
+                      const PerforatedDivider(),
+                      _LinkRow(
+                        icon: Icons.description_outlined,
+                        label: 'Terms of use',
+                        onTap: () => context.push(AppRoutes.terms),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          const SizedBox(height: AppTokens.space16),
-          const SectionHeader(kicker: 'STILL STUCK?', title: 'Contact support'),
-          const SizedBox(height: AppTokens.space8),
-          const InfoNote(
-            icon: Icons.support_agent_outlined,
-            text: 'Send us a message from the app and we will reply in your '
-                'Activity feed. Include your slip number for pickup issues.',
-          ),
-          const SizedBox(height: AppTokens.space12),
-          if (signedIn)
-            PrimaryButton(
-              label: 'Contact support',
-              icon: Icons.support_agent_outlined,
-              onPressed: () => context.push(AppRoutes.support),
-            )
-          else
-            const InfoNote(
-              icon: Icons.lock_outline,
-              text: 'Sign in to contact support and track your requests.',
-            ),
-          const SizedBox(height: AppTokens.space24),
-          const PerforatedDivider(),
-          const SizedBox(height: AppTokens.space8),
-          TextButton(
-            onPressed: () => context.push(AppRoutes.privacy),
-            child: const Text('Privacy policy'),
-          ),
-          TextButton(
-            onPressed: () => context.push(AppRoutes.terms),
-            child: const Text('Terms of use'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: colors.moss),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 22, color: colors.inkSoft),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -272,53 +362,58 @@ class LegalScreen extends StatelessWidget {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final title = kind == LegalKind.privacy ? 'Privacy policy' : 'Terms of use';
+    final canGoBack = Navigator.of(context).canPop();
     return PaperScaffold(
-      appBar: AppBar(title: Text(title)),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: AppTokens.space32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            kind == LegalKind.privacy
-                ? 'Your scrap, your data, handled plainly.'
-                : 'Simple rules for honest pickups.',
-            style: AppTypography.h2.copyWith(color: colors.ink),
+          PageHeader(
+            kicker: 'LEGAL',
+            title: title,
+            onBack: canGoBack ? () => Navigator.of(context).maybePop() : null,
+            bottomGap: AppTokens.space16,
           ),
-          const SizedBox(height: AppTokens.space8),
-          Text(
-            'Summary of the key points. Wording may be updated as features '
-            'change.',
-            style: AppTypography.caption.copyWith(color: colors.inkMuted),
-          ),
-          const SizedBox(height: AppTokens.space16),
-          for (final (heading, body) in _sections) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: AppTokens.space12),
-              padding: const EdgeInsets.all(AppTokens.space16),
-              decoration: BoxDecoration(
-                color: colors.paperRaised,
-                borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                border: Border.all(color: colors.rule),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppTokens.space32),
+              children: [
+                Text(
+                  kind == LegalKind.privacy
+                      ? 'Your scrap, your data, handled plainly.'
+                      : 'Simple rules for honest pickups.',
+                  style: AppTypography.title.copyWith(color: colors.ink),
+                ),
+                const SizedBox(height: AppTokens.space8),
+                Text(
+                  'Summary of the key points. Wording may be updated as features '
+                  'change.',
+                  style: AppTypography.caption.copyWith(color: colors.inkMuted),
+                ),
+                for (final (heading, body) in _sections) ...[
+                  const SizedBox(height: AppTokens.space20),
                   Text(
                     heading,
-                    style: AppTypography.title.copyWith(color: colors.ink),
+                    style: AppTypography.h2.copyWith(color: colors.ink),
                   ),
                   const SizedBox(height: AppTokens.space8),
                   Text(
                     body,
-                    style: AppTypography.body.copyWith(color: colors.inkSoft),
+                    style: AppTypography.body.copyWith(
+                      color: colors.inkSoft,
+                      fontSize: 15,
+                      height: 1.5,
+                    ),
                   ),
                 ],
-              ),
+                const SizedBox(height: AppTokens.space24),
+                const PerforatedDivider(),
+                const SizedBox(height: AppTokens.space16),
+                SecondaryButton(
+                  label: 'Go to help & support',
+                  onPressed: () => context.pushReplacement(AppRoutes.help),
+                ),
+              ],
             ),
-          ],
-          const SizedBox(height: AppTokens.space8),
-          SecondaryButton(
-            label: 'Go to help & support',
-            onPressed: () => context.pushReplacement(AppRoutes.help),
           ),
         ],
       ),

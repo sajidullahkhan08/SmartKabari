@@ -74,115 +74,109 @@ class _PendingApprovalScreenState extends ConsumerState<PendingApprovalScreen>
     final statusReason = profile?.statusReason;
 
     return PaperScaffold(
-      padding: EdgeInsets.zero,
-      child: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppTokens.space16),
-          children: [
-            const SizedBox(height: AppTokens.space16),
-            Container(
-              width: 56,
-              height: 56,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.ochreSoft,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.hourglass_top, color: colors.ochreInk),
+      child: ListView(
+        padding: const EdgeInsets.only(top: AppTokens.space24, bottom: 32),
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.ochreSoft,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: AppTokens.space16),
-            Text(
-              firstName == null || firstName.isEmpty
-                  ? 'Almost there.'
-                  : 'Almost there, $firstName.',
-              style: AppTypography.h1.copyWith(color: colors.ink),
+            child: Icon(
+              Icons.hourglass_top,
+              color: colors.ochreInk,
+              size: AppTokens.iconLg,
             ),
-            const SizedBox(height: AppTokens.space8),
-            Text(
-              'Your Kabariwala account needs a quick review before you can accept pickups.',
-              style: AppTypography.body.copyWith(color: colors.inkSoft),
-            ),
-            const SizedBox(height: AppTokens.space24),
-            const VerifiedBanner(
-              title: 'Email verified',
-              message:
-                  'Your email is confirmed. Signing in on another device will work.',
-            ),
-            const SizedBox(height: AppTokens.space16),
-            Container(
-              padding: const EdgeInsets.all(AppTokens.space16),
-              decoration: BoxDecoration(
-                color: colors.paperRaised,
-                borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                border: Border.all(color: colors.rule),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'REVIEW STATUS',
-                    style: AppTypography.label.copyWith(color: colors.ochreInk),
-                  ),
-                  const SizedBox(height: AppTokens.space12),
-                  const _ReviewStep(
-                    icon: Icons.check_circle,
-                    active: true,
-                    title: 'Email verified',
-                    detail: 'Confirmed with your 6-digit code or email link.',
-                  ),
-                  const _ReviewStep(
-                    icon: Icons.pending_actions,
-                    active: false,
-                    title: 'Kabariwala approval',
-                    detail:
-                        'An admin checks your name and area before activating the account.',
-                  ),
-                  if (statusReason != null && statusReason.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppTokens.space8),
-                      child: Text(
-                        'Note: $statusReason',
-                        style: AppTypography.caption
-                            .copyWith(color: colors.inkSoft),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppTokens.space12),
-            const InfoNote(
-              text:
-                  'This screen updates automatically when an admin approves you. You can also pull down, tap Refresh status, or reopen the app.',
-            ),
-            const SizedBox(height: AppTokens.space16),
-            LedgerRow(label: 'Signed in as', value: email),
-            if (_lastChecked != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppTokens.space8),
-                child: Text(
-                  'Last checked ${TimeOfDay.fromDateTime(_lastChecked!).format(context)}',
-                  style: AppTypography.caption.copyWith(color: colors.inkMuted),
+          ),
+          const SizedBox(height: AppTokens.space16),
+          PageHeader(
+            title: firstName == null || firstName.isEmpty
+                ? 'Almost there.'
+                : 'Almost there, $firstName.',
+            subtitle:
+                'Your Kabariwala account needs a quick review before you can accept pickups.',
+            center: true,
+            bottomGap: AppTokens.space24,
+          ),
+          const VerifiedBanner(
+            title: 'Email verified',
+            message:
+                'Your email is confirmed. Signing in on another device will work.',
+          ),
+          const SizedBox(height: AppTokens.space16),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'REVIEW STATUS',
+                  style: AppTypography.label.copyWith(color: colors.moss),
                 ),
-              ),
-            const SizedBox(height: AppTokens.space24),
-            PrimaryButton(
-              label: 'Refresh status',
-              icon: Icons.refresh,
-              loading: _refreshing,
-              onPressed: _refreshing ? null : _refresh,
+                const SizedBox(height: AppTokens.space12),
+                const _ReviewStep(
+                  icon: Icons.check_circle,
+                  active: true,
+                  title: 'Email verified',
+                  detail: 'Confirmed with your 6-digit code or email link.',
+                ),
+                const _ReviewStep(
+                  icon: Icons.pending_actions,
+                  active: false,
+                  title: 'Kabariwala approval',
+                  detail:
+                      'An admin checks your name and area before activating the account.',
+                ),
+                if (statusReason != null && statusReason.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppTokens.space8),
+                    child: Text(
+                      'Note: $statusReason',
+                      style:
+                          AppTypography.caption.copyWith(color: colors.inkSoft),
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: AppTokens.space12),
-            SecondaryButton(
-              label: 'Sign out',
-              icon: Icons.logout,
-              danger: true,
-              onPressed: () =>
-                  ref.read(authControllerProvider.notifier).signOut(),
+          ),
+          const SizedBox(height: AppTokens.space16),
+          AppCard(
+            child: Column(
+              children: [
+                LedgerRow(label: 'Signed in as', value: email),
+                if (_lastChecked != null)
+                  LedgerRow(
+                    label: 'Last checked',
+                    value:
+                        TimeOfDay.fromDateTime(_lastChecked!).format(context),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppTokens.space16),
+          const InfoNote(
+            text:
+                'This screen updates automatically when an admin approves you. You can also tap Refresh status or reopen the app.',
+          ),
+          const SizedBox(height: AppTokens.space24),
+          PrimaryButton(
+            label: 'Refresh status',
+            expand: true,
+            icon: Icons.refresh,
+            loading: _refreshing,
+            onPressed: _refreshing ? null : _refresh,
+          ),
+          const SizedBox(height: AppTokens.space12),
+          SecondaryButton(
+            label: 'Sign out',
+            icon: Icons.logout,
+            danger: true,
+            onPressed: () =>
+                ref.read(authControllerProvider.notifier).signOut(),
+          ),
+        ],
       ),
     );
   }

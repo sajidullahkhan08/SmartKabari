@@ -38,6 +38,26 @@ void main() {
     expect(Validators.notes('a' * 301), isFalse);
   });
 
+  test('area is 2 to 64 characters', () {
+    expect(Validators.area('G-11'), isTrue);
+    expect(Validators.area('  Bani Gala  '), isTrue);
+    expect(Validators.area('a' * 64), isTrue);
+    expect(Validators.area('a' * 65), isFalse);
+    expect(Validators.area('A'), isFalse);
+    expect(Validators.area('   '), isFalse);
+    expect(Validators.area(null), isFalse);
+    expect(Validators.maxAreaLength, 64);
+    expect(Validators.areaError('G-11'), isNull);
+    expect(
+      Validators.areaError('A'),
+      'Enter an area name (2\u201364 characters).',
+    );
+    expect(
+      Validators.areaError('a' * 65),
+      'Enter an area name (2\u201364 characters).',
+    );
+  });
+
   test('grams stay inside 100 g to 500 kg', () {
     expect(Validators.grams(100), isTrue);
     expect(Validators.grams(500000), isTrue);

@@ -31,15 +31,9 @@ class SuspendedScreen extends ConsumerWidget {
               ),
               if (reason != null && reason.isNotEmpty) ...[
                 const SizedBox(height: AppTokens.space12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppTokens.space12),
-                  decoration: BoxDecoration(
-                    color: colors.rustSoft,
-                    borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-                    border:
-                        Border(left: BorderSide(color: colors.rust, width: 2)),
-                  ),
+                AppCard(
+                  color: colors.rustSoft,
+                  borderColor: colors.rust,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -66,6 +60,7 @@ class SuspendedScreen extends ConsumerWidget {
               const SizedBox(height: AppTokens.space24),
               SecondaryButton(
                 label: 'Sign out',
+                expand: false,
                 onPressed: () =>
                     ref.read(authControllerProvider.notifier).signOut(),
               ),

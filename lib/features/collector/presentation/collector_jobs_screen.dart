@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/config/areas.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
 import '../../../core/router/routes.dart';
@@ -97,10 +96,33 @@ class _CollectorJobsScreenState extends ConsumerState<CollectorJobsScreen>
     }
   }
 
+  Future<void> _pickArea() async {
+    final picked = await showAreaPicker(
+      context,
+      initial: _area,
+      allowAll: true,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _area = picked.isEmpty ? null : picked);
+  }
+
+  Future<void> _openSortSheet() async {
+    final picked = await showLedgerSheet<OpenJobSort>(
+      context: context,
+      builder: (_) => _SortSheet(selected: _sort),
+    );
+    if (picked != null && mounted) {
+      setState(() => _sort = picked);
+    }
+  }
+
   List<OpenJob> _applyFilters(List<OpenJob> all) {
     final filtered = _area == null
         ? [...all]
-        : all.where((job) => job.area == _area).toList();
+        : all
+            .where((job) =>
+                job.area.trim().toLowerCase() == _area!.trim().toLowerCase())
+            .toList();
     switch (_sort) {
       case OpenJobSort.soonest:
         filtered.sort((a, b) {
@@ -139,59 +161,114 @@ class _CollectorJobsScreenState extends ConsumerState<CollectorJobsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SectionHeader(
-            kicker: 'MARKET',
-            title: 'Open pickups',
-            trailing: NotificationBell(),
+          const PageHeader(
+            kicker: 'OPEN PICKUPS',
+            title: 'Jobs near you',
+            subtitle: 'No names or addresses until you accept.',
+            action: NotificationBell(),
+            bottomGap: AppTokens.space16,
           ),
-          const SizedBox(height: AppTokens.space4),
-          Text(
-            'No names or addresses until you accept.',
-            style: AppTypography.caption.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space12),
-          SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(48),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final area in <String?>[null, ...Areas.all])
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppTokens.space8),
-                    child: ChoiceChip(
-                      label: Text(area ?? 'All'),
-                      selected: _area == area,
-                      onSelected: (_) => setState(() => _area = area),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppTokens.space8),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                'Sort',
-                style: AppTypography.caption.copyWith(color: colors.inkSoft),
+              Expanded(
+                child: AppDropdownField(
+                  label: 'Area',
+                  value: _area ?? 'All areas',
+                  hint: 'All areas',
+                  icon: Icons.tune,
+                  onTap: _pickArea,
+                ),
               ),
               const SizedBox(width: AppTokens.space8),
-              Flexible(
-                child: DropdownButton<OpenJobSort>(
-                  value: _sort,
-                  isDense: true,
-                  underline: const SizedBox.shrink(),
-                  style: AppTypography.body.copyWith(color: colors.ink),
-                  items: [
-                    for (final sort in OpenJobSort.values)
-                      DropdownMenuItem(value: sort, child: Text(sort.label)),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) setState(() => _sort = value);
-                  },
+              Tooltip(
+                message: 'Sort by',
+                child: InkWell(
+                  onTap: _openSortSheet,
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                  child: Container(
+                    width: AppTokens.controlMd,
+                    height: AppTokens.controlMd,
+                    decoration: BoxDecoration(
+                      color: colors.paperRaised,
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+                      border: Border.all(color: colors.ruleStrong),
+                    ),
+                    child: Icon(Icons.swap_vert, color: colors.ink),
+                  ),
                 ),
               ),
             ],
           ),
+          if (_area != null) ...[
+            const SizedBox(height: AppTokens.space8),
+            Row(
+              children: [
+                Flexible(
+                  child: InputChip(
+                    avatar: Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: colors.moss,
+                    ),
+                    label: Text(
+                      _area!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed: _pickArea,
+                    onDeleted: () => setState(() => _area = null),
+                    deleteButtonTooltipMessage: 'Clear area filter',
+                    deleteIconColor: colors.inkSoft,
+                    backgroundColor: colors.mossSoft,
+                    side: BorderSide(color: colors.moss),
+                  ),
+                ),
+                const SizedBox(width: AppTokens.space8),
+                Expanded(
+                  child: TextButton(
+                    onPressed: _openSortSheet,
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.inkSoft,
+                      minimumSize: const Size(48, 40),
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTokens.space4,
+                      ),
+                    ),
+                    child: Text(
+                      _sort.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: AppTokens.space4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _openSortSheet,
+                icon: const Icon(Icons.swap_vert, size: 18),
+                label: Text(_sort.label),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.inkSoft,
+                  minimumSize: const Size(48, 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space4,
+                  ),
+                  textStyle: AppTypography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: AppTokens.space8),
           Expanded(
             child: RefreshIndicator(
@@ -199,7 +276,12 @@ class _CollectorJobsScreenState extends ConsumerState<CollectorJobsScreen>
               child: jobs.when(
                 loading: () => ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [LoadingBlock(lines: 6)],
+                  children: const [
+                    Padding(
+                      padding: EdgeInsets.only(top: AppTokens.space12),
+                      child: LoadingBlock(lines: 6),
+                    ),
+                  ],
                 ),
                 error: (error, _) => _FullHeight(
                   child: ErrorState(
@@ -217,12 +299,17 @@ class _CollectorJobsScreenState extends ConsumerState<CollectorJobsScreen>
                 data: (all) {
                   final visible = _applyFilters(all);
                   if (visible.isEmpty) {
-                    return const _FullHeight(
+                    return _FullHeight(
                       child: EmptyState(
                         icon: Icons.inbox_outlined,
                         title: 'No open pickups right now',
-                        message:
-                            'Pull to refresh or check again in a few minutes.',
+                        message: _area == null
+                            ? 'Pull to refresh or check again in a few minutes.'
+                            : 'No open pickups in $_area. Clear the filter or check again soon.',
+                        actionLabel: _area == null ? null : 'Show all areas',
+                        onAction: _area == null
+                            ? null
+                            : () => setState(() => _area = null),
                       ),
                     );
                   }
@@ -253,6 +340,61 @@ class _CollectorJobsScreenState extends ConsumerState<CollectorJobsScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SortSheet extends StatelessWidget {
+  const _SortSheet({required this.selected});
+
+  final OpenJobSort selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gutter,
+          AppTokens.space12,
+          AppTokens.gutter,
+          AppTokens.space16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'SORT BY',
+              style: AppTypography.label.copyWith(color: colors.moss),
+            ),
+            const SizedBox(height: AppTokens.space8),
+            for (final sort in OpenJobSort.values)
+              Semantics(
+                button: true,
+                selected: sort == selected,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    sort.label,
+                    style: AppTypography.bodyStrong.copyWith(
+                      color: sort == selected ? colors.moss : colors.ink,
+                    ),
+                  ),
+                  trailing: sort == selected
+                      ? Icon(Icons.check_circle, color: colors.moss, size: 20)
+                      : null,
+                  onTap: () {
+                    AppHaptics.tap();
+                    Navigator.of(context).pop(sort);
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

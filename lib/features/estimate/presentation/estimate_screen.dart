@@ -26,6 +26,14 @@ class _EstimateScreenState extends ConsumerState<EstimateScreen> {
         estimateControllerProvider(widget.initialItems).notifier,
       );
 
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.customerHome);
+    }
+  }
+
   Future<void> _openPicker() async {
     final current =
         ref.read(estimateControllerProvider(widget.initialItems)).valueOrNull;
@@ -52,89 +60,104 @@ class _EstimateScreenState extends ConsumerState<EstimateScreen> {
     final estimate = ref.watch(provider);
 
     return PaperScaffold(
-      appBar: AppBar(title: const Text('Estimate')),
-      child: estimate.when(
-        loading: () => const LoadingBlock(lines: 6),
-        error: (error, _) => ErrorState(
-          failure: error is AppFailure
-              ? error
-              : const AppFailure(
-                  code: 'ESTIMATE',
-                  message: 'We could not load the materials.',
-                  isRetryable: true,
-                ),
-          onRetry: () => ref.invalidate(provider),
-        ),
-        data: (state) => Column(
-          children: [
-            Expanded(
-              child: state.isEmpty
-                  ? Column(
-                      children: [
-                        const Expanded(
-                          child: EmptyState(
-                            icon: Icons.playlist_add,
-                            title: 'Build your estimate',
-                            message: 'Add the materials you want to sell.',
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTokens.space24,
-                          ),
-                          child: PrimaryButton(
-                            label: 'Add material',
-                            onPressed: _openPicker,
-                          ),
-                        ),
-                        const SizedBox(height: AppTokens.space8),
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.only(
-                        bottom: AppTokens.space16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(
+            kicker: 'ESTIMATE',
+            title: "What's it worth?",
+            onBack: _back,
+            bottomGap: AppTokens.space16,
+          ),
+          Expanded(
+            child: estimate.when(
+              loading: () => const LoadingBlock(lines: 6),
+              error: (error, _) => ErrorState(
+                failure: error is AppFailure
+                    ? error
+                    : const AppFailure(
+                        code: 'ESTIMATE',
+                        message: 'We could not load the materials.',
+                        isRetryable: true,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (final line in state.lines)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppTokens.space12,
-                              ),
-                              child: EstimateLineTile(
-                                line: line,
-                                onGramsChanged: (grams) => _notifier.setGrams(
-                                  line.material.id,
-                                  grams,
+                onRetry: () => ref.invalidate(provider),
+              ),
+              data: (state) => Column(
+                children: [
+                  Expanded(
+                    child: state.isEmpty
+                        ? Column(
+                            children: [
+                              const Expanded(
+                                child: EmptyState(
+                                  icon: Icons.playlist_add,
+                                  title: 'Build your estimate',
+                                  message:
+                                      'Add the materials you want to sell.',
                                 ),
-                                onRemove: () =>
-                                    _notifier.removeLine(line.material.id),
                               ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppTokens.space24,
+                                ),
+                                child: PrimaryButton(
+                                  label: 'Add material',
+                                  icon: Icons.add,
+                                  onPressed: _openPicker,
+                                ),
+                              ),
+                              const SizedBox(height: AppTokens.space12),
+                            ],
+                          )
+                        : SingleChildScrollView(
+                            padding: const EdgeInsets.only(
+                              bottom: AppTokens.space16,
                             ),
-                        ],
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final line in state.lines)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppTokens.space12,
+                                    ),
+                                    child: EstimateLineTile(
+                                      line: line,
+                                      onGramsChanged: (grams) =>
+                                          _notifier.setGrams(
+                                        line.material.id,
+                                        grams,
+                                      ),
+                                      onRemove: () => _notifier
+                                          .removeLine(line.material.id),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.65,
+                    ),
+                    child: SingleChildScrollView(
+                      child: _EstimateFooter(
+                        state: state,
+                        onAdd: _openPicker,
+                        onContinue: state.canContinue
+                            ? () => context.push(
+                                  AppRoutes.request,
+                                  extra: state.items,
+                                )
+                            : null,
                       ),
                     ),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.65,
-              ),
-              child: SingleChildScrollView(
-                child: _EstimateFooter(
-                  state: state,
-                  onAdd: _openPicker,
-                  onContinue: state.canContinue
-                      ? () => context.push(
-                            AppRoutes.request,
-                            extra: state.items,
-                          )
-                      : null,
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -163,11 +186,16 @@ class _EstimateFooter extends StatelessWidget {
         const PerforatedDivider(),
         const SizedBox(height: AppTokens.space12),
         Text(
-          'Estimated value',
+          'Estimated total',
           style: AppTypography.label.copyWith(color: colors.inkMuted),
         ),
         const SizedBox(height: AppTokens.space4),
         MoneyText(paisa: state.totalPaisa, style: MoneyStyle.hero),
+        const SizedBox(height: AppTokens.space4),
+        Text(
+          'Final amount is set after weighing',
+          style: AppTypography.caption.copyWith(color: colors.inkMuted),
+        ),
         const SizedBox(height: AppTokens.space12),
         const InfoNote(
           text:

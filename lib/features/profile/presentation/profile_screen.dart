@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
@@ -18,6 +19,7 @@ import '../../../domain/models/collector_earnings.dart';
 import '../../../domain/models/profile.dart';
 import '../../admin/presentation/admin_entry_button.dart';
 import '../../notifications/application/notifications_controller.dart';
+import '../application/avatar_controller.dart';
 import '../application/profile_edit_controller.dart';
 
 /// Collector summary: completed jobs from their booking list and total
@@ -116,6 +118,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
+enum _PhotoAction { camera, gallery, remove }
+
 class _ProfileForm extends ConsumerStatefulWidget {
   const _ProfileForm({
     required this.profile,
@@ -162,18 +166,6 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     super.dispose();
   }
 
-  String get _initials {
-    final parts = widget.profile.fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return '?';
-    final first = parts.first.substring(0, 1);
-    final last = parts.length > 1 ? parts.last.substring(0, 1) : '';
-    return '$first$last'.toUpperCase();
-  }
-
   String get _roleLabel =>
       widget.profile.role == UserRole.customer ? 'CUSTOMER' : 'KABARIWALA';
 
@@ -185,6 +177,42 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
 
   bool get _isCollector => widget.profile.role == UserRole.collector;
 
+  Future<void> _openPhotoSheet() async {
+    final avatar = ref.read(avatarControllerProvider);
+    if (avatar.uploading) return;
+    if (avatar.failure != null) {
+      ref.read(avatarControllerProvider.notifier).clearFailure();
+    }
+    final action = await showLedgerSheet<_PhotoAction>(
+      context: context,
+      builder: (_) => _PhotoSheet(hasAvatar: widget.profile.avatarPath != null),
+    );
+    if (action == null || !mounted) return;
+    final controller = ref.read(avatarControllerProvider.notifier);
+    switch (action) {
+      case _PhotoAction.camera:
+        final ok = await controller.pickAndUpload(ImageSource.camera);
+        if (ok && mounted) showAppSnack(context, 'Profile photo updated.');
+        break;
+      case _PhotoAction.gallery:
+        final ok = await controller.pickAndUpload(ImageSource.gallery);
+        if (ok && mounted) showAppSnack(context, 'Profile photo updated.');
+        break;
+      case _PhotoAction.remove:
+        final confirmed = await showConfirmDialog(
+          context,
+          title: 'Remove photo?',
+          message: 'Your profile will show your initials instead.',
+          confirmLabel: 'Remove photo',
+          danger: true,
+        );
+        if (!confirmed || !mounted) return;
+        final ok = await controller.remove();
+        if (ok && mounted) showAppSnack(context, 'Profile photo removed.');
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = profileEditControllerProvider(widget.profile);
@@ -192,246 +220,266 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     final controller = ref.read(provider.notifier);
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     final settings = ref.watch(settingsControllerProvider);
     final settingsController = ref.read(settingsControllerProvider.notifier);
     final unread = ref.watch(unreadNotificationCountProvider);
+    final avatarState = ref.watch(avatarControllerProvider);
+    final email = ref.watch(authRepositoryProvider).currentEmail;
+    final avatarPath = widget.profile.avatarPath;
+    final avatarUrl = avatarPath == null
+        ? null
+        : ref.watch(avatarUrlProvider(avatarPath)).valueOrNull;
+    final profile = widget.profile;
+    final memberSince = profile.createdAt ?? profile.approvedAt;
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: AppTokens.space24),
+      padding: const EdgeInsets.only(bottom: AppTokens.space32),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.moss,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                _initials,
-                semanticsLabel: 'Initials $_initials',
-                style: AppTypography.h2.copyWith(
-                  color: colors.isDark ? colors.paper : colors.paperRaised,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppTokens.space16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.profile.fullName,
-                    style: AppTypography.h2.copyWith(color: colors.ink),
-                  ),
-                  const SizedBox(height: AppTokens.space8),
-                  Wrap(
-                    spacing: AppTokens.space8,
-                    runSpacing: AppTokens.space4,
-                    children: [
-                      Semantics(
-                        label: 'Role $_roleLabel',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTokens.space8,
-                            vertical: AppTokens.space4,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.radiusXs),
-                            border: Border.all(color: colors.ochre),
-                          ),
-                          child: Text(
-                            _roleLabel,
-                            style: AppTypography.label
-                                .copyWith(color: colors.ochreInk),
-                          ),
-                        ),
-                      ),
-                      if (widget.profile.deletionRequestedAt != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppTokens.space8,
-                            vertical: AppTokens.space4,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(AppTokens.radiusXs),
-                            color: colors.rustSoft,
-                          ),
-                          child: Text(
-                            'DELETION PENDING',
-                            style: AppTypography.label
-                                .copyWith(color: colors.rust),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(height: AppTokens.space8),
+        _IdentityHeader(
+          profile: profile,
+          email: email,
+          roleLabel: _roleLabel,
+          avatarUrl: avatarUrl,
+          uploading: avatarState.uploading,
+          onPhotoTap: _openPhotoSheet,
         ),
-        const SizedBox(height: AppTokens.space16),
-        if (stacked)
-          _ReadOnlyStatusRow(label: 'Account status', value: _statusLabel)
-        else
-          LedgerRow(label: 'Account status', value: _statusLabel),
-        const SizedBox(height: AppTokens.space24),
-        Focus(
-          skipTraversal: true,
-          onFocusChange: (focused) {
-            if (!focused) controller.validateFullName();
-          },
-          child: AppTextField(
-            label: 'Full name',
-            controller: _nameController,
-            maxLength: 80,
-            enabled: !state.saving,
-            error: state.fullNameError,
-            onChanged: controller.setFullName,
-            textInputAction: TextInputAction.next,
+        if (avatarState.failure != null) ...[
+          const SizedBox(height: AppTokens.space12),
+          StatusBanner(
+            tone: BannerTone.error,
+            message: avatarState.failure!.message,
           ),
-        ),
-        const SizedBox(height: AppTokens.space12),
-        Focus(
-          skipTraversal: true,
-          onFocusChange: (focused) {
-            if (!focused) controller.validatePhone();
-          },
-          child: AppTextField(
-            label: 'Phone',
-            controller: _phoneController,
-            keyboardType: TextInputType.phone,
-            maxLength: 16,
-            enabled: !state.saving,
-            error: state.phoneError,
-            onChanged: controller.setPhone,
-            textInputAction: TextInputAction.done,
-          ),
-        ),
-        const SizedBox(height: AppTokens.space12),
-        IgnorePointer(
-          ignoring: state.saving,
-          child: AreaDropdown(
-            value: state.area,
-            onChanged: controller.setArea,
-            label: 'Area',
-          ),
-        ),
-        const SizedBox(height: AppTokens.space12),
-        AppTextField(
-          label: 'City',
-          controller: _cityController,
-          enabled: false,
-        ),
-        if (state.failure != null) ...[
-          const SizedBox(height: AppTokens.space16),
-          _ProfileFailureBanner(failure: state.failure!),
         ],
         const SizedBox(height: AppTokens.space24),
-        PrimaryButton(
-          label: 'Save changes',
-          loading: state.saving,
-          onPressed: state.saving ? null : widget.onSave,
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _CardTitle('Personal details'),
+              const SizedBox(height: AppTokens.space12),
+              Focus(
+                skipTraversal: true,
+                onFocusChange: (focused) {
+                  if (!focused) controller.validateFullName();
+                },
+                child: AppTextField(
+                  label: 'Full name',
+                  controller: _nameController,
+                  maxLength: 80,
+                  enabled: !state.saving,
+                  error: state.fullNameError,
+                  onChanged: controller.setFullName,
+                  textInputAction: TextInputAction.next,
+                ),
+              ),
+              const SizedBox(height: AppTokens.space12),
+              Focus(
+                skipTraversal: true,
+                onFocusChange: (focused) {
+                  if (!focused) controller.validatePhone();
+                },
+                child: AppTextField(
+                  label: 'Phone',
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  maxLength: 16,
+                  enabled: !state.saving,
+                  error: state.phoneError,
+                  onChanged: controller.setPhone,
+                  textInputAction: TextInputAction.done,
+                ),
+              ),
+              const SizedBox(height: AppTokens.space12),
+              IgnorePointer(
+                ignoring: state.saving,
+                child: AreaDropdown(
+                  value: state.area,
+                  onChanged: controller.setArea,
+                  label: 'Area',
+                ),
+              ),
+              const SizedBox(height: AppTokens.space12),
+              AppTextField(
+                label: 'City',
+                controller: _cityController,
+                enabled: false,
+              ),
+              if (state.failure != null) ...[
+                const SizedBox(height: AppTokens.space12),
+                StatusBanner(
+                  tone: BannerTone.error,
+                  message: state.failure!.message,
+                ),
+              ],
+              const SizedBox(height: AppTokens.space16),
+              PrimaryButton(
+                label: 'Save changes',
+                loading: state.saving,
+                onPressed: state.saving ? null : widget.onSave,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTokens.space12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _CardTitle('Account status'),
+              const SizedBox(height: AppTokens.space4),
+              LedgerRow(label: 'Status', value: _statusLabel),
+              LedgerRow(
+                label: 'Role',
+                value: _isCollector ? 'Kabariwala' : 'Customer',
+              ),
+              if (!_isCollector && memberSince != null)
+                LedgerRow(
+                  label: 'Member since',
+                  value: Dates.formatDate(memberSince),
+                ),
+              if (profile.statusUpdatedAt != null)
+                LedgerRow(
+                  label: 'Last updated',
+                  value: Dates.formatDate(profile.statusUpdatedAt!),
+                ),
+              if (!_isCollector &&
+                  profile.statusReason != null &&
+                  profile.statusReason!.trim().isNotEmpty) ...[
+                const SizedBox(height: AppTokens.space8),
+                InfoNote(
+                  icon: Icons.warning_amber_outlined,
+                  text: 'Admin note: ${profile.statusReason!.trim()}',
+                ),
+              ],
+            ],
+          ),
         ),
         if (_isCollector) ...[
           const SizedBox(height: AppTokens.space24),
-          const PerforatedDivider(),
-          const SizedBox(height: AppTokens.space16),
-          _CollectorStats(profile: widget.profile),
+          _CollectorStats(profile: profile),
         ],
-        const SizedBox(height: AppTokens.space24),
-        const PerforatedDivider(),
-        const SizedBox(height: AppTokens.space16),
-        const SectionHeader(kicker: 'PREFERENCES', title: 'Appearance'),
+        const SizedBox(height: AppTokens.space32),
+        const SectionHeader(kicker: 'PREFERENCES', title: 'App & alerts'),
         const SizedBox(height: AppTokens.space12),
-        SegmentedControl<AppThemePreference>(
-          semanticLabel: 'Theme',
-          value: settings.themePreference,
-          options: const [
-            (value: AppThemePreference.system, label: 'System'),
-            (value: AppThemePreference.light, label: 'Light'),
-            (value: AppThemePreference.dark, label: 'Dark'),
-          ],
-          onChanged: settingsController.setTheme,
-        ),
-        const SizedBox(height: AppTokens.space24),
-        const SectionHeader(kicker: 'ALERTS', title: 'Notifications'),
-        const SizedBox(height: AppTokens.space4),
-        Text(
-          'Choose what you want to hear about. Preferences are saved on this '
-          'device; push notifications are not enabled in this version.',
-          style: AppTypography.caption.copyWith(color: colors.inkMuted),
-        ),
-        const SizedBox(height: AppTokens.space8),
-        _SettingSwitch(
-          title: 'Pickup updates',
-          subtitle: 'Status changes on your pickups',
-          value: settings.bookingUpdates,
-          onChanged: settingsController.setBookingUpdates,
-        ),
-        _SettingSwitch(
-          title: 'Pickup reminders',
-          subtitle: 'A reminder on the day of pickup',
-          value: settings.pickupReminders,
-          onChanged: settingsController.setPickupReminders,
-        ),
-        _SettingSwitch(
-          title: 'Price alerts',
-          subtitle: 'When reference rates change',
-          value: settings.priceAlerts,
-          onChanged: settingsController.setPriceAlerts,
-        ),
-        const SizedBox(height: AppTokens.space24),
-        const PerforatedDivider(),
-        const SizedBox(height: AppTokens.space16),
-        _ProfileLinkTile(
-          icon: Icons.notifications_none,
-          title: 'Activity & notifications',
-          subtitle:
-              unread > 0 ? '$unread unread' : 'Pickup and account updates',
-          onTap: () => context.push(AppRoutes.activity),
-        ),
-        if (!_isCollector)
-          _ProfileLinkTile(
-            icon: Icons.bookmark_border,
-            title: 'Saved addresses',
-            subtitle: 'Reuse your home or shop address',
-            onTap: () => context.push(AppRoutes.customerAddresses),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _CardTitle('Appearance'),
+              const SizedBox(height: AppTokens.space12),
+              SegmentedControl<AppThemePreference>(
+                semanticLabel: 'Theme',
+                value: settings.themePreference,
+                options: const [
+                  (value: AppThemePreference.system, label: 'System'),
+                  (value: AppThemePreference.light, label: 'Light'),
+                  (value: AppThemePreference.dark, label: 'Dark'),
+                ],
+                onChanged: settingsController.setTheme,
+              ),
+            ],
           ),
-        _ProfileLinkTile(
-          icon: Icons.help_outline,
-          title: 'Help & FAQ',
-          subtitle: _isCollector
-              ? 'How pickups and earnings work'
-              : 'Rates, estimates and receipts',
-          onTap: () => context.push(AppRoutes.help),
         ),
-        _ProfileLinkTile(
-          icon: Icons.support_agent_outlined,
-          title: 'Contact support',
-          subtitle: 'Questions, issues or account deletion',
-          onTap: () => context.push(AppRoutes.support),
+        const SizedBox(height: AppTokens.space12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _CardTitle('Notifications'),
+              const SizedBox(height: AppTokens.space4),
+              Text(
+                'Choose what you want to hear about. Preferences are saved on '
+                'this device; push notifications are not enabled in this '
+                'version.',
+                style: AppTypography.caption.copyWith(color: colors.inkMuted),
+              ),
+              const SizedBox(height: AppTokens.space4),
+              _SettingSwitch(
+                title: 'Pickup updates',
+                subtitle: 'Status changes on your pickups',
+                value: settings.bookingUpdates,
+                onChanged: settingsController.setBookingUpdates,
+              ),
+              Container(height: 1, color: colors.rule),
+              _SettingSwitch(
+                title: 'Pickup reminders',
+                subtitle: 'A reminder on the day of pickup',
+                value: settings.pickupReminders,
+                onChanged: settingsController.setPickupReminders,
+              ),
+              Container(height: 1, color: colors.rule),
+              _SettingSwitch(
+                title: 'Price alerts',
+                subtitle: 'When reference rates change',
+                value: settings.priceAlerts,
+                onChanged: settingsController.setPriceAlerts,
+              ),
+            ],
+          ),
         ),
-        _ProfileLinkTile(
-          icon: Icons.privacy_tip_outlined,
-          title: 'Privacy policy',
-          onTap: () => context.push(AppRoutes.privacy),
+        const SizedBox(height: AppTokens.space32),
+        const SectionHeader(kicker: 'MORE', title: 'Help & info'),
+        const SizedBox(height: AppTokens.space12),
+        AppCard(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.space12,
+            vertical: AppTokens.space4,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ProfileLinkTile(
+                icon: Icons.notifications_none,
+                title: 'Activity & notifications',
+                subtitle: unread > 0
+                    ? '$unread unread'
+                    : 'Pickup and account updates',
+                onTap: () => context.push(AppRoutes.activity),
+              ),
+              const PerforatedDivider(),
+              if (!_isCollector) ...[
+                _ProfileLinkTile(
+                  icon: Icons.bookmark_border,
+                  title: 'Saved addresses',
+                  subtitle: 'Reuse your home or shop address',
+                  onTap: () => context.push(AppRoutes.customerAddresses),
+                ),
+                const PerforatedDivider(),
+              ],
+              _ProfileLinkTile(
+                icon: Icons.help_outline,
+                title: 'Help & FAQ',
+                subtitle: _isCollector
+                    ? 'How pickups and earnings work'
+                    : 'Rates, estimates and receipts',
+                onTap: () => context.push(AppRoutes.help),
+              ),
+              const PerforatedDivider(),
+              _ProfileLinkTile(
+                icon: Icons.support_agent_outlined,
+                title: 'Contact support',
+                subtitle: 'Questions, issues or account deletion',
+                onTap: () => context.push(AppRoutes.support),
+              ),
+              const PerforatedDivider(),
+              _ProfileLinkTile(
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy policy',
+                onTap: () => context.push(AppRoutes.privacy),
+              ),
+              const PerforatedDivider(),
+              _ProfileLinkTile(
+                icon: Icons.description_outlined,
+                title: 'Terms of use',
+                onTap: () => context.push(AppRoutes.terms),
+              ),
+            ],
+          ),
         ),
-        _ProfileLinkTile(
-          icon: Icons.description_outlined,
-          title: 'Terms of use',
-          onTap: () => context.push(AppRoutes.terms),
-        ),
-        const SizedBox(height: AppTokens.space16),
-        const PerforatedDivider(),
         const SizedBox(height: AppTokens.space16),
         const AdminEntryButton(),
+        const SizedBox(height: AppTokens.space4),
         SecondaryButton(
           label: 'Sign out',
           icon: Icons.logout,
@@ -439,6 +487,241 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           onPressed: state.saving ? null : widget.onSignOut,
         ),
       ],
+    );
+  }
+}
+
+class _CardTitle extends StatelessWidget {
+  const _CardTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return Text(
+      text,
+      style: AppTypography.title.copyWith(color: colors.ink),
+    );
+  }
+}
+
+class _IdentityHeader extends StatelessWidget {
+  const _IdentityHeader({
+    required this.profile,
+    required this.email,
+    required this.roleLabel,
+    required this.avatarUrl,
+    required this.uploading,
+    required this.onPhotoTap,
+  });
+
+  final Profile profile;
+  final String? email;
+  final String roleLabel;
+  final String? avatarUrl;
+  final bool uploading;
+  final VoidCallback onPhotoTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    final contact = (email == null || email!.trim().isEmpty)
+        ? profile.phone
+        : '${profile.phone} \u00b7 ${email!.trim()}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        ProfileAvatar(
+          initials: initialsFor(profile.fullName),
+          url: avatarUrl,
+          size: 96,
+          uploading: uploading,
+          showCameraBadge: !uploading,
+          semanticLabel: 'Change profile photo',
+          onTap: uploading ? null : onPhotoTap,
+        ),
+        const SizedBox(height: AppTokens.space12),
+        Text(
+          profile.fullName,
+          textAlign: TextAlign.center,
+          style: AppTypography.h2.copyWith(color: colors.ink),
+        ),
+        const SizedBox(height: AppTokens.space8),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AppTokens.space8,
+          runSpacing: AppTokens.space4,
+          children: [
+            Semantics(
+              label: 'Role $roleLabel',
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.space8,
+                  vertical: AppTokens.space4,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+                  border: Border.all(color: colors.ochre),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: AppTypography.label.copyWith(color: colors.ochreInk),
+                ),
+              ),
+            ),
+            StampChip.account(
+              accountStatus: profile.accountStatus,
+              compact: true,
+            ),
+            if (profile.deletionRequestedAt != null)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.space8,
+                  vertical: AppTokens.space4,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppTokens.radiusXs),
+                  color: colors.rustSoft,
+                ),
+                child: Text(
+                  'DELETION PENDING',
+                  style: AppTypography.label.copyWith(color: colors.rust),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppTokens.space8),
+        Text(
+          contact,
+          textAlign: TextAlign.center,
+          style: AppTypography.caption.copyWith(color: colors.inkSoft),
+        ),
+        const SizedBox(height: AppTokens.space4),
+        TextButton(
+          onPressed: uploading ? null : onPhotoTap,
+          style: TextButton.styleFrom(
+            foregroundColor: colors.moss,
+            minimumSize: const Size(48, 40),
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.space12),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: AppTypography.caption.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          child: Text(uploading ? 'Uploading\u2026' : 'Change photo'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoSheet extends StatelessWidget {
+  const _PhotoSheet({required this.hasAvatar});
+  final bool hasAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.space16,
+        AppTokens.space12,
+        AppTokens.space16,
+        AppTokens.space24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Profile photo',
+            style: AppTypography.h2.copyWith(color: colors.ink),
+          ),
+          const SizedBox(height: AppTokens.space4),
+          Text(
+            'Use the camera or pick a photo from your gallery.',
+            style: AppTypography.caption.copyWith(color: colors.inkMuted),
+          ),
+          const SizedBox(height: AppTokens.space12),
+          _PhotoOption(
+            icon: Icons.photo_camera_outlined,
+            label: 'Take photo',
+            onTap: () => Navigator.of(context).pop(_PhotoAction.camera),
+          ),
+          _PhotoOption(
+            icon: Icons.photo_library_outlined,
+            label: 'Choose from gallery',
+            onTap: () => Navigator.of(context).pop(_PhotoAction.gallery),
+          ),
+          if (hasAvatar)
+            _PhotoOption(
+              icon: Icons.delete_outline,
+              label: 'Remove photo',
+              destructive: true,
+              onTap: () => Navigator.of(context).pop(_PhotoAction.remove),
+            ),
+          const SizedBox(height: AppTokens.space12),
+          SecondaryButton(
+            label: 'Cancel',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoOption extends StatelessWidget {
+  const _PhotoOption({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.destructive = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
+    final tint = destructive ? colors.rust : colors.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 22,
+                  color: destructive ? colors.rust : colors.moss,
+                ),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AppTypography.bodyStrong.copyWith(color: tint),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -498,44 +781,41 @@ class _ProfileLinkTile extends StatelessWidget {
       button: true,
       label: subtitle == null ? title : '$title, $subtitle',
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            AppHaptics.tap();
-            onTap();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
-              child: Row(
-                children: [
-                  Icon(icon, size: 22, color: colors.inkSoft),
-                  const SizedBox(width: AppTokens.space12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+      child: InkWell(
+        onTap: () {
+          AppHaptics.tap();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: colors.inkSoft),
+                const SizedBox(width: AppTokens.space12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTypography.bodyStrong
+                            .copyWith(color: colors.ink),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
                         Text(
-                          title,
-                          style: AppTypography.bodyStrong
-                              .copyWith(color: colors.ink),
+                          subtitle!,
+                          style: AppTypography.caption
+                              .copyWith(color: colors.inkMuted),
                         ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle!,
-                            style: AppTypography.caption
-                                .copyWith(color: colors.inkMuted),
-                          ),
-                        ],
                       ],
-                    ),
+                    ],
                   ),
-                  Icon(Icons.chevron_right, color: colors.inkMuted),
-                ],
-              ),
+                ),
+                Icon(Icons.chevron_right, color: colors.inkMuted),
+              ],
             ),
           ),
         ),
@@ -556,120 +836,61 @@ class _CollectorStats extends ConsumerWidget {
     final approved = profile.accountStatus == AccountStatus.active;
     final memberSince = profile.createdAt ?? profile.approvedAt;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionHeader(kicker: 'KABARIWALA', title: 'Your record'),
-        const SizedBox(height: AppTokens.space8),
-        stats.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppTokens.space8),
-            child: SkeletonCard(lines: 2),
-          ),
-          error: (_, __) => const InfoNote(
-            text: 'Could not load your jobs and earnings total right now.',
-          ),
-          data: (value) => Column(
+        const SizedBox(height: AppTokens.space12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LedgerRow(
-                label: 'Completed jobs',
-                value: '${value.completedJobs}',
+              stats.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppTokens.space8),
+                  child: LoadingBlock(lines: 2),
+                ),
+                error: (_, __) => const Padding(
+                  padding: EdgeInsets.only(bottom: AppTokens.space8),
+                  child: InfoNote(
+                    text:
+                        'Could not load your jobs and earnings total right now.',
+                  ),
+                ),
+                data: (value) => Column(
+                  children: [
+                    LedgerRow(
+                      label: 'Completed jobs',
+                      value: '${value.completedJobs}',
+                    ),
+                    LedgerRow(
+                      label: 'Total earnings',
+                      value: Money.format(value.totalPaisa),
+                      strong: true,
+                    ),
+                  ],
+                ),
               ),
               LedgerRow(
-                label: 'Total earnings',
-                value: Money.format(value.totalPaisa),
-                strong: true,
+                label: 'Approval status',
+                value: approved ? 'Approved' : 'Pending review',
               ),
+              if (memberSince != null)
+                LedgerRow(
+                  label: 'Member since',
+                  value: Dates.formatDate(memberSince),
+                ),
+              if (profile.statusReason != null &&
+                  profile.statusReason!.trim().isNotEmpty) ...[
+                const SizedBox(height: AppTokens.space8),
+                Text(
+                  'Admin note: ${profile.statusReason!.trim()}',
+                  style: AppTypography.caption.copyWith(color: colors.inkMuted),
+                ),
+              ],
             ],
           ),
         ),
-        LedgerRow(
-          label: 'Approval status',
-          value: approved ? 'Approved' : 'Pending review',
-        ),
-        if (memberSince != null)
-          LedgerRow(
-            label: 'Member since',
-            value: Dates.formatDate(memberSince),
-          ),
-        if (profile.statusReason != null &&
-            profile.statusReason!.trim().isNotEmpty) ...[
-          const SizedBox(height: AppTokens.space8),
-          Text(
-            'Admin note: ${profile.statusReason!.trim()}',
-            style: AppTypography.caption.copyWith(color: colors.inkMuted),
-          ),
-        ],
       ],
-    );
-  }
-}
-
-class _ReadOnlyStatusRow extends StatelessWidget {
-  const _ReadOnlyStatusRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.rule)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.space8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space4),
-          Text(
-            value,
-            style: AppTypography.bodyStrong.copyWith(color: colors.ink),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileFailureBanner extends StatelessWidget {
-  const _ProfileFailureBanner({required this.failure});
-
-  final AppFailure failure;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(AppTokens.space12),
-        decoration: BoxDecoration(
-          color: colors.rustSoft,
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-          border: Border(left: BorderSide(color: colors.rust, width: 2)),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, size: 20, color: colors.rust),
-            const SizedBox(width: AppTokens.space8),
-            Expanded(
-              child: Text(
-                failure.message,
-                style: AppTypography.body.copyWith(color: colors.rust),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -11,7 +11,8 @@
 | **Due Date** | 21-12-2026 |
 | **Project** | SmartKabari — Android application for transparent household and shop scrap pickups |
 | **Version documented** | `v1.1.0+2` (release tag `v1.1.0`, versionName `1.1.0`, versionCode `2`) |
-| **Report date** | 21 December 2026 |
+| **Revision** | `v1.1.0` plus the post-release **Kraft Ledger 2.0** UI redesign and feature expansion on `main` (migrations `0014`–`0016` included in the repository but **not yet applied** to the live Supabase project) |
+| **Report date** | 23 December 2026 |
 | **Repository** | `https://github.com/sajidullahkhan08/SmartKabari` |
 | **Release** | `https://github.com/sajidullahkhan08/SmartKabari/releases/tag/v1.1.0` |
 | **Stack** | Flutter · Dart · Riverpod · go_router · Supabase (PostgreSQL, Auth, Realtime, PostgREST) |
@@ -24,7 +25,7 @@
 | **4968-FOC/BSCS/F23-B** | **Muhammad Nouman Rana** | Customer path — catalogue, material detail, estimate, request pickup, pickups history, receipt, profile |
 | **4980-FOC/BSCS/F23-B** | **Hasnain Ahmed** | Collector (kabariwala) workspace — open jobs, atomic accept, active jobs, trip start, weighing, earnings, profile |
 
-> This report is written against the actual repository state at commit `07b7925` (tag `v1.1.0`) on `main`. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains.
+> This report is written against the actual repository state on `main` — the `v1.1.0` release commit `07b7925`, followed by the Kraft Ledger 2.0 redesign at commit `9f402f2` — with migrations `0014`–`0016` in the repository. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains. Live verification evidence (security audit, RPC smoke, end-to-end matrix and admin probes) was gathered against the live project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded seed are pending operator application (§15.2, §16.3).
 
 ---
 
@@ -37,6 +38,8 @@ In Pakistani cities, households and small shops sell recyclable scrap through in
 The system is built as a Flutter application talking directly to Supabase. There is no custom API server: **the PostgreSQL database is the backend**. All writes go through `SECURITY DEFINER` server functions, all reads are filtered by Row Level Security, all money is stored as integer paisa and all weight as integer grams. The interface follows a custom design system called **Kraft Ledger** — warm paper, dark ink, a single moss-green action colour, ochre stamps, mono numerals and perforated weigh slips — rather than default Material styling.
 
 The delivered `v1.1.0` release covers the complete two-role pickup loop plus a hidden admin review console, in-app notifications, saved addresses, support and account-deletion workflows, onboarding, local settings, help and legal pages, offline awareness, and a free-plan-compatible link-first authentication flow. It is backed by 13 SQL migrations, 288 passing automated tests across 36 test files, a clean `flutter analyze`, a 9/9 security audit, a 31/31 RPC smoke suite, a 51/51 end-to-end matrix, a concurrency race test, 32/32 admin authorisation probes, and a signed release APK (`SmartKabari-v1.1.0.apk`).
+
+After `v1.1.0`, the app received a **Kraft Ledger 2.0** redesign: a logo-anchored palette (forest, leaf and lime) with logo-derived brand assets, launcher icons and an Android 12+ splash; a refreshed library of shared widgets and restyled screens; profile pictures stored in a private Storage bucket and read through one-hour signed URLs; an expanded catalogue of 78 materials across 10 categories with safety guidance; and a searchable picker of 271 Islamabad areas with typed "Other" entry limited to 2–64 characters. The redesign is backed by three new migrations (16 SQL migrations in total) and brings the automated suite to 332 passing tests across 43 test files; those three migrations and the expanded seed still need to be applied to the live project.
 
 ---
 
@@ -368,9 +371,9 @@ These are the v1 success criteria from the master specification, with the eviden
 | S2 | Totals match a hand calculation to the paisa | Unit tests for `Pricing.lineTotalPaisa`; SQL tests; live E2E total checks |
 | S3 | Two simultaneous accepts produce exactly one winner | Race test: one HTTP 204 winner, one HTTP 400 `BOOKING_ALREADY_TAKEN`, exactly one stored collector |
 | S4 | Customer B cannot read customer A's bookings through the API | 51/51 matrix includes cross-user isolation; RLS policies on every table |
-| S5 | No write grants to `anon` or `authenticated` on business tables | `security_audit.sql` passes 9/9 live checks |
-| S6 | `flutter analyze` clean and `flutter test` green | `dart format` clean, analyzer reports no issues, 288 tests pass across 36 files |
-| S7 | Design system applied; no hardcoded colours in feature screens | Kraft Ledger tokens in `lib/core/theme/` and shared widgets |
+| S5 | No write grants to `anon` or `authenticated` on business tables | `security_audit.sql` now runs 10 checks; the live run on 21 December 2026 passed 9/9 against migrations through `0013` (the added avatar-bucket check in `0014` has not yet been run live) |
+| S6 | `flutter analyze` clean and `flutter test` green | `dart format` clean, analyzer reports no issues, 332 tests pass across 43 files on `main` (288 across 36 files at the `v1.1.0` tag) |
+| S7 | Design system applied; no hardcoded colours in feature screens | Kraft Ledger 2.0 tokens in `lib/core/theme/` and shared widgets, with palette and contrast assertions in `test/core/theme_test.dart` |
 | S8 | APK builds | Signed release APK built for `v1.1.0` and attached to the GitHub release |
 
 ---
@@ -387,21 +390,22 @@ The delivered `v1.1.0` system includes the following capabilities:
 |---|---|
 | Identity | Email/password sign-up and sign-in; role chosen at sign-up (Customer or Kabariwala); email confirmation; link-first verification and password recovery; optional 6-digit code entry behind a build flag; session restore on launch; sign-out |
 | Account states | `pending` collectors held on a verification screen that updates automatically; `suspended` accounts blocked with a reason; active customers and collectors routed to their own shells |
-| Catalogue | Eight seeded materials with category, description and current reference price per kg; price age; search, category filters and sort; material detail with accept/not-accept guidance and worked price examples |
+| Catalogue | 78 seeded materials across 10 categories (paper, plastic, metal, glass, e-waste, textile, rubber, battery, organic, construction) with description, safety note and current reference price per kg; price age; search, category filters and sort; curated price strip on Home; material detail with accept/not-accept guidance and worked price examples |
 | Estimate | Local integer-paisa calculator for 1–8 materials, 0.1–500 kg each, with a clear "estimate only" disclaimer; draft retained on the device |
-| Request pickup | Address, area, city, date (today to +14 days), one of three time windows, optional notes, 1–8 materials; saved-address reuse; server-side validation, price snapshotting and estimated total |
+| Request pickup | Address, area chosen from a searchable picker of 271 Islamabad areas (or typed "Other", 2–64 characters), city, date (today to +14 days), one of three time windows, optional notes, 1–8 materials; saved-address reuse; server-side validation, price snapshotting and estimated total |
 | Assignment | PII-free list of open jobs for approved collectors; area filter and local sort; atomic accept; specific message for the losing collector |
 | Execution | Active jobs list; start trip; weigh form prefilled from estimates with actual grams per material; server-calculated line totals and final total |
 | Completion | Customer confirmation of cash payment; numbered cash receipt; receipt copy/share as text; "Book again" shortcut; earnings ledger with today/week/month/all totals, slip search, day grouping and receipt links |
 | History | Customer pickups ledger with Active/Completed segments and slip search; collector active and completed history; realtime status changes |
-| Profile | View and edit name, phone, area and city; role and account status immutable; initials stamp; role badge; collector summary; settings and link tiles |
+| Profile | Profile picture (upload, change or remove; initials fallback); view and edit name, phone, area and city; role and account status immutable, shown as stamps; collector summary; settings and link tiles |
 | Admin review | Hidden `/admin` console for allowlisted admins: review queue by pending/active/suspended, audit log, approve/reject/suspend/reactivate with a mandatory reason, row locks, self-action block and audit rows |
 | Notifications | In-app activity feed generated by database triggers for booking and account events; unread badge; mark one/all read; live stream; role-aware navigation from a notification to the related pickup, receipt or active jobs |
 | Saved addresses | Customer creates, edits and deletes labelled pickup addresses (maximum 10, unique label) and reuses them while requesting a pickup |
 | Support and legal | Support request form with category, subject and message; history with statuses; account-deletion request and cancel workflow; Help & FAQ; Privacy Policy and Terms of Use pages |
 | Onboarding and preferences | First-run Welcome screen; separate customer and collector walkthroughs; theme choice (system/light/dark); local alert-preference switches; all stored on the device |
 | Resilience | Offline banner as a live region; automatic refresh on reconnect; manual retry; loaded read data kept visible when a refresh fails; writes never queued offline |
-| Platform and quality | RLS on every table; RPC-only writes; Realtime; Kraft Ledger light and dark themes; accessibility semantics, 48 dp targets and 200% text-scale support; CI workflow; signed release APK and GitHub release |
+| Branding | Logo-derived emblem, adaptive and legacy launcher icons and an Android 12+ splash; forest/leaf/lime logo palette applied through the theme; `BrandMark` on Welcome; brand assets regenerated by `tools/generate_brand_assets.py` |
+| Platform and quality | RLS on every table and Storage RLS on the private `avatars` bucket; RPC-only writes; Realtime; Kraft Ledger 2.0 light and dark themes; accessibility semantics, 48 dp targets and 200% text-scale support; CI workflow; signed release APK and GitHub release |
 
 ### 4.2 Out of Scope
 
@@ -412,7 +416,7 @@ The following were deliberately excluded from v1 / v1.1 and are not stubbed or p
 - A public web dashboard or general catalogue admin UI. Prices and the admin allowlist are managed in SQL. The hidden Admin Review console is limited to kabariwala approval and its audit log.
 - Disputes workflow, live GPS tracking, maps, route planning or ETAs.
 - Push notifications (FCM/APNs). Alert switches only store local preferences.
-- Photos, avatars or document uploads, including weigh proof photos.
+- Weigh proof photos and document uploads. (Profile pictures are supported through migration `0014`; they are the only image upload.)
 - Ratings and reviews, chat, CO₂/impact analytics.
 - Phone-number OTP authentication.
 - Urdu localisation and right-to-left layouts.
@@ -516,7 +520,7 @@ These requirements were implemented after the initial `v1.0.0` loop, across Phas
 | FR-35 | Suspended state explains why | Suspended user | Shows status reason from `profiles.status_reason`; sign out | Sajid |
 | FR-36 | Admin review console | Allowlisted admin | Server-checked `is_admin()`; tabs Pending / Active / Suspended / Audit log; actions approve / reject / suspend / reactivate with 3–300 character reason; self-action blocked; row locks; one audit row per decision | Sajid |
 | FR-37 | In-app notification feed and bell | Both roles | Generated only by DB triggers; 12 kinds; grouped Today / Yesterday / Earlier; unread count; mark one / mark all read; tap opens related pickup, receipt or active jobs | Sajid |
-| FR-38 | Saved addresses | Customer | Max 10; label 1–40 chars unique per customer; address 10–160; area from list; edit, delete with confirmation; reuse while requesting a pickup | Sajid |
+| FR-38 | Saved addresses | Customer | Max 10; label 1–40 chars unique per customer; address 10–160; area 2–64 characters from the picker or typed "Other"; edit, delete with confirmation; reuse while requesting a pickup | Sajid |
 | FR-39 | Support requests | Both roles | Category ∈ {account, pickup, payment, bug, other}; subject 3–120; message 10–1000; history with status open / in review / resolved; admin RPCs for review | Sajid |
 | FR-40 | Account deletion request and cancel | Both roles | Reason 10–1000 chars; sets `deletion_requested_at`; pending state shown on Profile, Support and collector profile; cancel keeps the account; not immediate deletion | Sajid |
 | FR-41 | First-run onboarding | Visitor / new user | Welcome screen with role choices and links to Help, Privacy, Terms; customer and collector walkthroughs shown once per role and stored locally | Sajid |
@@ -532,24 +536,24 @@ These requirements were implemented after the initial `v1.0.0` loop, across Phas
 | Category | Requirement | Target / verification |
 |---|---|---|
 | Performance | Cold start to first frame on a mid-range device | ≤ 2.5 s |
-| Performance | Catalogue list scroll | 60 fps with 8–100 rows; `ListView.builder` |
+| Performance | Catalogue list scroll | 60 fps with 8–100 rows (78 seeded); `ListView.builder` |
 | Performance | Any RPC round trip on the demo network | ≤ 1.5 s p95; loading state after 300 ms |
 | Reliability | No partial writes | Every multi-row mutation is one function call = one transaction |
 | Reliability | Duplicate submit | Buttons disabled while pending; DB guards idempotency (`transactions.booking_id` unique, state guards) |
 | Security | Server-side authorisation | RLS on all tables; no write grants; `SECURITY DEFINER` functions check caller, role and state |
 | Security | Admin isolation | No admin value in `user_role`; `admin_users` allowlist has no client write grant; admin RPCs re-check `is_admin()` |
 | Security | Secret handling | Publishable key only in git-ignored `config/dev.json`; signing keys git-ignored; `git log -p` audit before release |
-| Privacy | Data minimisation | Name, phone, city, area only; no location, documents or photos |
+| Privacy | Data minimisation | Name, phone, city and area plus one optional profile picture; no location, documents or proof photos |
 | Privacy | Counterpart visibility | Phone and address only for accepted or later paired bookings; open jobs return no PII |
 | Usability | Core loop completion by a first-time user | ≤ 90 s with seeded data |
 | Usability | Errors | Cause + recovery, near the field or action; mapped messages only, never raw exceptions |
-| Accessibility | Contrast | Text ≥ 4.5:1; large text ≥ 3:1 |
+| Accessibility | Contrast | Text ≥ 4.5:1; large text ≥ 3:1; palette and contrast pairs asserted in `test/core/theme_test.dart` |
 | Accessibility | Touch targets | ≥ 48×48 dp |
 | Accessibility | Screen reader | Every icon-only control has a label; status is read as text |
 | Accessibility | Text scaling | Usable at 200% without clipping primary actions; widget tests cover the main screens |
 | Maintainability | Layers | No feature imports another feature's internals; no SQL strings in UI; no feature touches `Supabase.instance` |
 | Maintainability | Static analysis | `flutter analyze` zero issues; `dart format --set-exit-if-changed` clean |
-| Testability | Automated tests | 288 unit/widget tests across 36 test files, all passing |
+| Testability | Automated tests | 332 unit/widget tests across 43 test files, all passing (288 across 36 files at `v1.1.0`) |
 | Compatibility | Android | minSdk 24, targetSdk 36, compileSdk 36; portrait primary, landscape usable |
 | Localisation | Language | English only; PKR formatting; Islamabad areas |
 | Offline | Behaviour | Read-only loaded screens stay visible; writes fail with retry; no offline queue |
@@ -564,7 +568,7 @@ These requirements were implemented after the initial `v1.0.0` loop, across Phas
 | Email | Standard email shape; unique in Supabase Auth | Dart validator, Supabase Auth |
 | Password | At least 8 characters | Dart validator, Supabase Auth minimum |
 | Pickup address | 10–160 characters after trimming | Request form and `create_booking` |
-| Area | One of 10 Islamabad areas in the picker: G-11, G-10, G-9, F-10, F-11, H-13, I-8, I-10, E-11, D-12; DB stores text of 2–40 characters | Picker and server checks |
+| Area | Chosen from a searchable picker of 271 Islamabad areas in six groups (sectors F & E, G & H, I/D/C, commercial & civic, housing societies, rural & suburban), or typed as "Other"; 2–64 characters after trimming | Area picker sheet, `Validators.area`, `create_booking`, `update_my_profile` and `save_saved_address` (0016), plus table checks |
 | City | Default and read-only `Islamabad` | Request form and DB default |
 | Pickup date | Today to today + 14 days (calendar date, never converted to UTC) | Slot picker and `create_booking` (`INVALID_DATE`) |
 | Pickup slot | `morning` (9 am–12 pm), `afternoon` (12–3 pm), `evening` (3–6 pm) | Slot picker and `create_booking` (`INVALID_SLOT`) |
@@ -787,6 +791,7 @@ presentation  →  application  →  domain  ←  data
 SmartKabari/
 ├── android/                         # Android project, manifest, launcher icons, signing config
 ├── assets/
+│   ├── brand/                       # logo emblem, full logo and 1024px exports
 │   ├── fonts/                       # Fraunces, InterTight, IBMPlexMono
 │   └── licenses/                    # font/licence assets
 ├── config/
@@ -798,6 +803,7 @@ SmartKabari/
 │   ├── 02_PART_B_NOUMAN.md          # Part B work package
 │   ├── 03_PART_C_HASNAIN.md         # Part C work package
 │   ├── PROJECT_REPORT.md            # this report
+│   ├── UI_REDESIGN_PLAN.md          # Kraft Ledger 2.0 redesign plan
 │   └── screenshots/                 # 58 evidence PNGs (v1.0.0 device pass)
 ├── lib/
 │   ├── main.dart                    # composition root, Supabase init, preloads
@@ -828,7 +834,7 @@ SmartKabari/
 │       ├── admin/                   # hidden Admin Review console + entry button
 │       ├── auth/                    # login, signup, verify, recovery, pending, suspended, startup gate
 │       ├── booking/                 # customer booking detail, cancel, confirm
-│       ├── catalog/                 # catalogue, material detail
+│       ├── catalog/                 # catalogue, material detail, shared category metadata
 │       ├── collector/               # jobs, job detail, active jobs, weigh, earnings
 │       ├── estimate/                # estimate calculator
 │       ├── gallery/                 # debug-only design gallery
@@ -836,20 +842,22 @@ SmartKabari/
 │       ├── notifications/           # activity feed + bell
 │       ├── onboarding/              # welcome + walkthrough
 │       ├── pickups/                 # pickups history + receipt
-│       ├── profile/                 # shared profile screen + settings
+│       ├── profile/                 # shared profile screen, avatar controller + settings
 │       ├── request/                 # pickup request form
 │       ├── settings/                # local settings controller
 │       ├── shared/                  # placeholder screen
 │       ├── shell/                   # customer/collector tab shells
 │       └── support/                 # support, help/FAQ, legal
 ├── supabase/
-│   ├── migrations/                  # 0001 … 0013 SQL migrations
-│   ├── seed.sql                     # 8 materials + current prices
-│   └── tests/security_audit.sql     # 9-check audit script
+│   ├── migrations/                  # 0001 … 0016 SQL migrations
+│   ├── seed.sql                     # 78 materials across 10 categories + current prices
+│   └── tests/security_audit.sql     # 10-check audit script (incl. avatar bucket)
 ├── test/
-│   ├── core/                        # 7 test files
+│   ├── brand_assets_test.dart       # brand asset presence/shape checks
+│   ├── core/                        # 10 test files
 │   ├── fakes/fake_repositories.dart # hand-written test doubles
-│   └── features/…                   # 29 test files across 16 feature folders
+│   └── features/…                   # 32 test files across 15 feature folders
+├── tools/generate_brand_assets.py   # regenerates logo-derived brand and Android icon assets
 ├── .github/workflows/ci.yml         # format + analyze + test on PR and main
 ├── android/key.properties.example   # template for release signing (real file git-ignored)
 ├── analysis_options.yaml
@@ -857,7 +865,7 @@ SmartKabari/
 └── README.md
 ```
 
-At `v1.1.0` the `lib/` tree contains **126 Dart files (~16,400 lines)** and the `test/` tree contains **36 test files plus fakes (~8,400 lines)**.
+On `main` the `lib/` tree contains **128 Dart files (≈ 21,388 lines)** and the `test/` tree contains **43 test files plus fakes (≈ 10,730 lines)**. At the `v1.1.0` tag the equivalents were 126 files (≈ 16,400 lines) and 36 test files (≈ 8,400 lines).
 
 ### 6.5 State Management
 
@@ -939,10 +947,10 @@ Navigation is owned by a single `GoRouter` (`lib/core/router/app_router.dart`). 
 | Customer bookings with items, counterpart and materials | PostgREST `select` with embedded relations on `bookings` | `SupabaseCustomerBookingRepository` |
 | Collector own jobs, earnings source | PostgREST `select` on `bookings` / `transactions` with `collector_id = uid` | `SupabaseCollectorRepository` |
 | Receipt | PostgREST `select` on `transactions` by `booking_id` | `SupabaseCustomerBookingRepository` |
-| Profile | PostgREST `select` on `profiles` by `id` | `SupabaseProfileRepository` |
+| Profile | PostgREST `select` on `profiles` by `id`; profile-picture upload/delete in the private `avatars` bucket and signed-URL creation | `SupabaseProfileRepository` |
 | Notifications, saved addresses, support tickets | PostgREST `select` filtered by RLS | respective Supabase repositories |
 | Admin queue, audit, admin flag | `rpc` only (`is_admin`, `admin_list_collectors`, `admin_list_audit`) | `SupabaseAdminRepository` |
-| Every mutation (booking create/accept/start/weigh/confirm/cancel, profile update, saved address save/delete, notification read, support create, deletion request/cancel, admin review, admin support update) | `rpc` only | respective Supabase repositories |
+| Every mutation (booking create/accept/start/weigh/confirm/cancel, profile update, saved address save/delete, notification read, support create, deletion request/cancel, admin review, admin support update, avatar set/clear) | `rpc` only (avatar bytes upload to the `avatars` bucket under Storage RLS; `avatar_path` is set only by RPC) | respective Supabase repositories |
 | Realtime | `.stream(primaryKey: ['id']).eq(...)` on `bookings`, or owner-filtered stream on `profiles` / `notifications` | repositories |
 
 There are no `.insert()`, `.update()` or `.delete()` calls against business tables anywhere in the app. The client sends only user intent; the server derives ids, roles, statuses, timestamps, prices and totals.
@@ -968,6 +976,7 @@ Three trust boundaries define the security model:
 | Writing tables directly | No `INSERT`/`UPDATE`/`DELETE` grants for `anon` or `authenticated` |
 | Reading without logging in | No `anon` grants on tables, views or functions |
 | Forging notifications | Notifications are written only by triggers on booking/profile changes; clients can only read their own rows and flip `read_at` via RPCs |
+| Uploading over another user's picture | Private `avatars` bucket; Storage RLS requires the object path to start with the caller's `<uid>/` folder; `set_my_avatar` re-checks the prefix, and display uses short-lived signed URLs |
 | Leaking secrets | Only the publishable key is shipped; real config is git-ignored; keystore and `key.properties` are git-ignored; pre-release grep and audit |
 | Cross-user data on shared device | Auth state is scoped per user; `adminStatusProvider` and profile streams rebuild on sign-out; session storage clears on sign-out |
 
@@ -1095,6 +1104,8 @@ erDiagram
     text phone
     text city
     text area
+    text avatar_path
+    timestamptz avatar_updated_at
     account_status account_status
     timestamptz approved_at
     uuid approved_by
@@ -1206,7 +1217,7 @@ create type public.booking_status as enum (
 | Domain value | Storage | Notes |
 |---|---|---|
 | Pickup slot | `text` with check `('morning', 'afternoon', 'evening')` | Kept as text so display labels live in Dart (`Morning · 9 am–12 pm`, etc.) |
-| Material category | `text` check `('paper', 'plastic', 'metal', 'glass', 'e_waste')` | Enforced on `materials.category` |
+| Material category | `text` check `('paper', 'plastic', 'metal', 'glass', 'e_waste', 'textile', 'rubber', 'battery', 'organic', 'construction')` | Enforced on `materials.category`; widened from five categories in migration `0015` |
 | Notification kind | `text` check: `booking_requested`, `booking_accepted`, `booking_started`, `booking_weighed`, `booking_completed`, `booking_cancelled`, `account_approved`, `account_rejected`, `account_suspended`, `account_reactivated`, `support_update`, `system` | Only triggers insert notifications |
 | Support category | `text` check `('account', 'pickup', 'payment', 'bug', 'other')` | |
 | Support status | `text` check `('open', 'in_review', 'resolved')`, default `open` | |
@@ -1227,7 +1238,9 @@ One row per authenticated user, created by the `handle_new_user` trigger on `aut
 | `full_name` | `text` | not null, 2–80 characters (trimmed) |
 | `phone` | `text` | not null, matches `^(\+92\|0)3[0-9]{9}$` |
 | `city` | `text` | not null, default `Islamabad` |
-| `area` | `text` | nullable, 2–40 characters |
+| `area` | `text` | nullable; when present 2–64 characters after trimming (widened from 40 in migration `0016`) |
+| `avatar_path` | `text` | nullable; object key in the private `avatars` bucket (`<uid>/avatar-<ms>.jpg`), written only by `set_my_avatar` (0014) |
+| `avatar_updated_at` | `timestamptz` | nullable; set by `set_my_avatar` and `clear_my_avatar` (0014) |
 | `account_status` | `account_status` | not null; customers `active`, collectors `pending` (forced by trigger) |
 | `approved_at` | `timestamptz` | nullable; set on approve/reactivate |
 | `approved_by` | `uuid` | nullable, FK → `auth.users(id)` on delete set null |
@@ -1238,6 +1251,8 @@ One row per authenticated user, created by the `handle_new_user` trigger on `aut
 
 The trigger validates the phone, trims the name, defaults the role to `customer` if missing or invalid, and forces `collector → pending`. A missing/short name raises `NAME_REQUIRED`; an invalid phone raises `PHONE_INVALID`.
 
+Profile-picture columns are written only by the two avatar RPCs: `set_my_avatar` accepts a path of at most 200 characters with no `..` segment and requires it to begin with `<uid>/` (otherwise `INVALID_PATH`), and both RPCs raise `NOT_FOUND` when the caller has no profile.
+
 #### `materials`
 
 | Column | Type | Constraints |
@@ -1245,7 +1260,7 @@ The trigger validates the phone, trims the name, defaults the role to `customer`
 | `id` | `uuid` | PK |
 | `slug` | `text` | unique, not null |
 | `name` | `text` | not null |
-| `category` | `text` | not null, check in `paper, plastic, metal, glass, e_waste` |
+| `category` | `text` | not null, check in `paper, plastic, metal, glass, e_waste, textile, rubber, battery, organic, construction` (widened in migration `0015`) |
 | `description` | `text` | nullable |
 | `is_active` | `boolean` | not null, default `true` |
 | `sort_order` | `integer` | not null, default `0` |
@@ -1273,7 +1288,7 @@ A price is never edited in place. Changing a rate means inserting a new row with
 | `collector_id` | `uuid` | nullable, FK → `profiles` |
 | `status` | `booking_status` | not null, default `requested` |
 | `address_line` | `text` | not null, 10–160 characters |
-| `area` | `text` | not null, 2–40 characters |
+| `area` | `text` | not null, 2–64 characters after trimming (widened in migration `0016`) |
 | `city` | `text` | not null, default `Islamabad` |
 | `pickup_date` | `date` | not null; at creation must be today … +14 days |
 | `slot` | `text` | not null, check `morning, afternoon, evening` |
@@ -1341,7 +1356,7 @@ Append-only: the only write path is the `admin_review_collector` function, which
 | `customer_id` | `uuid` | not null, FK → `profiles(id)` on delete cascade |
 | `label` | `text` | not null, trimmed 1–40 characters |
 | `address_line` | `text` | not null, trimmed 10–160 characters |
-| `area` | `text` | not null, trimmed 2–40 characters |
+| `area` | `text` | not null, trimmed 2–64 characters (widened in migration `0016`) |
 | `city` | `text` | not null, default `Islamabad`, trimmed 2–40 characters |
 | `created_at`, `updated_at` | `timestamptz` | not null, default `now()` |
 | Unique | | (`customer_id`, `label`) |
@@ -1377,6 +1392,24 @@ Rows are created only by `notify_booking_events` and `notify_account_status` tri
 | `created_at`, `updated_at` | `timestamptz` | not null, default `now()` |
 
 An account-deletion request also inserts a `support_requests` row with category `account`, subject "Account deletion request" and the user's reason as the message. RLS lets the owner read their rows and admins read all rows.
+
+#### Private storage bucket `avatars` (migration 0014)
+
+Profile pictures live in Supabase Storage rather than in a table.
+
+| Property | Value |
+|---|---|
+| Bucket | `avatars` |
+| Visibility | Private (`public = false`); reads go through short-lived signed URLs |
+| Size limit | 2 MB per object |
+| Allowed types | `image/jpeg`, `image/png`, `image/webp` |
+| Object key | `<uid>/avatar-<milliseconds>.jpg` (one current object per user; replacing picks a new timestamped key) |
+| `storage.objects` policies | Four policies: owners insert/update/delete only under their own `<uid>/` prefix; any authenticated user may select within the bucket (signed-URL creation) |
+| Client flow | Upload bytes to Storage with the user's JWT → call `set_my_avatar(path)` → on RPC failure delete the just-uploaded object as a rollback; the previous object is deleted best-effort after success |
+| Removal | `clear_my_avatar()` then best-effort delete of the object; the UI falls back to initials |
+| Display | `createSignedUrl(path, 3600)` — a one-hour signed URL cached per profile path; if signing fails the avatar falls back to initials |
+
+The `profiles` row stores only the object key, never a public URL. Storage RLS and the RPC prefix check stop a user pointing their profile at another user's object, and the private bucket means viewing a picture requires an authenticated request that mints a signed URL.
 
 ### 7.5 Indexes
 
@@ -1425,13 +1458,13 @@ All functions below are `security definer`, `set search_path = ''`, fully qualif
 | Function | Caller | Returns | Semantics and errors |
 |---|---|---|---|
 | `handle_new_user()` | Trigger on `auth.users` insert | trigger | Creates the `profiles` row from metadata; role default `customer`; collectors forced to `pending`; validates name (`NAME_REQUIRED`) and phone (`PHONE_INVALID`) |
-| `create_booking(p_address_line, p_area, p_city, p_pickup_date, p_slot, p_notes, p_items jsonb)` | Active customer | `uuid` | Verifies the caller is an active customer (`FORBIDDEN`); validates address 10–160, area 2–40, date today..+14 (`INVALID_DATE`), slot (`INVALID_SLOT`), notes ≤ 300, items 1–8 unique with 100–500,000 g each (`INVALID_QUANTITY`); reads current prices (`PRICE_MISSING` if any is absent); inserts the booking with estimated total 0, inserts items with the snapshot price, updates the estimated total, returns the id. One transaction |
+| `create_booking(p_address_line, p_area, p_city, p_pickup_date, p_slot, p_notes, p_items jsonb)` | Active customer | `uuid` | Verifies the caller is an active customer (`FORBIDDEN`); validates address 10–160, area 2–64 (widened in 0016), date today..+14 (`INVALID_DATE`), slot (`INVALID_SLOT`), notes ≤ 300, items 1–8 unique with 100–500,000 g each (`INVALID_QUANTITY`); reads current prices (`PRICE_MISSING` if any is absent); inserts the booking with estimated total 0, inserts items with the snapshot price, updates the estimated total, returns the id. One transaction |
 | `accept_booking(p_booking_id uuid)` | Active collector | `void` | Verifies an active collector (`COLLECTOR_NOT_ACTIVE`); single conditional `UPDATE … where id = … and status = 'requested' and collector_id is null`; if no row updated raises `BOOKING_ALREADY_TAKEN`; cannot accept own booking |
 | `start_booking(p_booking_id uuid)` | Assigned active collector | `void` | Verifies an active collector (`COLLECTOR_NOT_ACTIVE`); locks the row, requires `collector_id = uid` (`NOT_PARTICIPANT`) and status `accepted` (`INVALID_STATE`); sets `in_progress` and `started_at` |
 | `submit_weights(p_booking_id uuid, p_items jsonb)` | Assigned active collector | `bigint` final total (paisa) | Verifies an active collector (`COLLECTOR_NOT_ACTIVE`); locks the row, requires the booking to exist and be assigned to the caller (`NOT_PARTICIPANT`) and status `in_progress` (`INVALID_STATE`); requires a JSON array (not an object) whose material ids are **exactly** the booking's item set with no duplicates or omissions, valid non-negative integer grams and `≤ 500,000` (`INVALID_QUANTITY`); computes `line_total_paisa = (grams * price_per_kg_paisa + 500) / 1000`, sums `final_total_paisa`, stores actual grams and totals, sets `weighed` and `weighed_at`; returns the server total. Any client-sent amount is ignored because none is read |
 | `confirm_booking(p_booking_id uuid)` | Owner customer | `void` | Locks the row; requires `customer_id = uid` (`NOT_PARTICIPANT`), status `weighed` and a non-null final total (`INVALID_STATE`); sets `completed` and `completed_at`; inserts one `transactions` row with `amount_paisa = final_total_paisa`, `method = 'cash'`, generated receipt number. The unique `booking_id` and state guard prevent a second transaction |
 | `cancel_booking(p_booking_id uuid)` | Owner customer | `void` | Locks the row; requires owner (`NOT_PARTICIPANT`) and status `requested` or `accepted` (`INVALID_STATE`); sets `cancelled` and `cancelled_at` |
-| `update_my_profile(p_full_name, p_phone, p_city, p_area)` | Any authenticated user | `void` | Updates only these four columns for `auth.uid()`; requires trimmed name 2–80, city 2–40 and area ≤ 40 (`INVALID_QUANTITY`), and a valid phone (`PHONE_INVALID`); role, account status and all other columns are never writable through this function |
+| `update_my_profile(p_full_name, p_phone, p_city, p_area)` | Any authenticated user | `void` | Updates only these four columns for `auth.uid()`; requires trimmed name 2–80, city 2–40, and an area that is either empty (clears it) or 2–64 characters after trimming (`INVALID_QUANTITY`), plus a valid phone (`PHONE_INVALID`); role, account status and all other columns are never writable through this function |
 | `list_open_jobs()` | Active collector | table | Returns `id, slip_no, area, city, pickup_date, slot, item_count, total_grams, estimated_total_paisa, created_at` for bookings with `status = 'requested'`, `collector_id is null`, `customer_id <> uid` and `city` equal to the collector's city, newest first. No address, notes, customer id, name or phone. Raises `COLLECTOR_NOT_ACTIVE` for non-active callers |
 | `get_open_job(p_booking_id uuid)` | Active collector | `jsonb` or `null` | Same reduced projection for one job, or `null` if it is no longer open/available |
 
@@ -1448,7 +1481,7 @@ All functions below are `security definer`, `set search_path = ''`, fully qualif
 
 | Function | Caller | Returns | Semantics and errors |
 |---|---|---|---|
-| `save_saved_address(p_label, p_address_line, p_area, p_city, p_address_id uuid default null)` | Customer | `uuid` | Requires a customer profile (`FORBIDDEN`); trims inputs; field lengths (`INVALID_QUANTITY`); duplicate label for the same customer (`DUPLICATE_LABEL`); on insert, maximum 10 addresses (`ADDRESS_LIMIT`); on update, the row must belong to the caller (`NOT_FOUND`) |
+| `save_saved_address(p_label, p_address_line, p_area, p_city, p_address_id uuid default null)` | Customer | `uuid` | Requires a customer profile (`FORBIDDEN`); trims inputs; field lengths — label 1–40, address 10–160, area 2–64, city 2–40 (`INVALID_QUANTITY`); duplicate label for the same customer (`DUPLICATE_LABEL`); on insert, maximum 10 addresses (`ADDRESS_LIMIT`); on update, the row must belong to the caller (`NOT_FOUND`) |
 | `delete_saved_address(p_address_id uuid)` | Customer | `void` | Deletes only a row owned by `auth.uid()`; otherwise `NOT_FOUND` |
 | `mark_notification_read(p_notification_id bigint)` | Owner | `void` | Sets `read_at = coalesce(read_at, now())` on a row owned by the caller; otherwise `NOT_FOUND` |
 | `mark_all_notifications_read()` | Any authenticated user | `void` | Sets `read_at = now()` for all unread rows owned by the caller |
@@ -1457,6 +1490,15 @@ All functions below are `security definer`, `set search_path = ''`, fully qualif
 | `cancel_account_deletion()` | Any profile | `void` | Clears `deletion_requested_at` for the caller; `NOT_FOUND` if no profile |
 | `admin_list_support_requests(p_status text default null)` | Admin | table | Lists tickets with user name/email; optional status filter; non-admin `FORBIDDEN` |
 | `admin_update_support_request(p_request_id uuid, p_status text, p_admin_note text)` | Admin | `void` | Admin only (`FORBIDDEN`); status in `open/in_review/resolved` (`INVALID_STATE`); note ≤ 1000 (`INVALID_QUANTITY`); locks the ticket (`NOT_FOUND` if missing); updates status and note; when the status changes to `resolved`, inserts a "Support request resolved" `support_update` notification for the owner (including the note when present) |
+
+#### Profile avatar functions (migration 0014)
+
+| Function | Caller | Returns | Semantics and errors |
+|---|---|---|---|
+| `set_my_avatar(p_path text)` | Any authenticated user | `void` | Requires the caller's profile row (`NOT_FOUND`); path must be non-empty, at most 200 characters, contain no `..` segment and start with `<uid>/` (`INVALID_PATH`); sets `profiles.avatar_path` and `avatar_updated_at = now()` |
+| `clear_my_avatar()` | Any authenticated user | `void` | Requires the caller's profile row (`NOT_FOUND`); sets `avatar_path = null` and updates `avatar_updated_at` |
+
+Both functions are `SECURITY DEFINER` with `set search_path = ''` and granted to `authenticated` only.
 
 #### Trigger functions
 
@@ -1529,8 +1571,11 @@ RLS is enabled on every table in `public`. `auth.uid()` is wrapped as `(select a
 | `saved_addresses` | `customer_id = uid` | None |
 | `notifications` | `user_id = uid` | None |
 | `support_requests` | `user_id = uid OR public.is_admin()` | None |
+| `storage.objects` (bucket `avatars`, 0014) | Any authenticated user in the bucket (for signed URLs); owners read their own objects | Owners insert/update/delete only under their own `<uid>/` prefix; the bucket is private and served by short-lived signed URLs |
 
 Collectors **cannot** read open jobs through the `bookings` table, because the raw row contains the street address and customer id. Open jobs are served only by `list_open_jobs()` and `get_open_job()`, which return a reduced projection after verifying the caller is an active collector.
+
+The `avatars` bucket is private and has four policies on `storage.objects`: owner-scoped insert, update and delete under `<uid>/`, plus select for any authenticated user so the client can mint signed URLs. The audit script verifies the bucket and those policies (§7.17).
 
 ### 7.11 Grants Model
 
@@ -1541,6 +1586,10 @@ grant select on public.profiles, public.materials, public.material_prices,
   public.transactions to authenticated;
 -- migration 0012 adds SELECT on admin_users, admin_audit_log
 -- migration 0013 adds SELECT on saved_addresses, notifications, support_requests
+-- migration 0014 grants execute on set_my_avatar, clear_my_avatar and adds
+--   Storage policies on the avatars bucket (no new table grants)
+-- migration 0016 restates execute grants for create_booking, update_my_profile,
+--   save_saved_address after recreating them
 -- no anon grants; no insert/update/delete grants for any client role
 ```
 
@@ -1578,7 +1627,7 @@ Streams respect RLS. If a socket drops, the last value stays on screen and pull-
 
 ### 7.13 Migrations
 
-Thirteen migrations were applied in filename order. Later migrations are strictly fix-forward; merged migrations are never edited.
+Sixteen migrations exist in filename order. Migrations `0001`–`0013` are applied to the live project (the `v1.1.0` state); `0014`–`0016` are committed in the repository and still pending operator application. Later migrations are strictly fix-forward; merged migrations are never edited.
 
 | File | Lines | Contents |
 |---|---|---|
@@ -1590,30 +1639,48 @@ Thirteen migrations were applied in filename order. Later migrations are strictl
 | `0006_functions_read_models.sql` | 5 | `list_open_jobs`, `get_open_job`, `update_my_profile` |
 | `0007_rls_and_grants.sql` | 7 | Enable RLS, policies, revoke/grant |
 | `0008_realtime.sql` | 1 | Add `bookings` to the `supabase_realtime` publication |
-| `0009_part_a_hardening.sql` | 492 | Consolidated, hardened versions of the core functions and policies (exact UUID validation, row locks, state-machine checks, profile visibility policy, open-job detail) |
-| `0010_catalogue_alignment.sql` | 60 | Aligns the live catalogue with the eight seeded materials (including e-waste) |
-| `0011_fix_list_open_jobs.sql` | 44 | Fixes a PL/pgSQL OUT-parameter `id` name collision in `list_open_jobs` |
-| `0012_admin_review_and_verification.sql` | 284 | Phase 0: review metadata on `profiles`, `admin_users`, `admin_audit_log`, `is_admin()`, `admin_list_collectors`, `admin_review_collector`, `admin_list_audit`, `profiles` Realtime |
-| `0013_platform_enablers.sql` | 602 | Phases 1–5: `saved_addresses`, `notifications` + triggers, `support_requests`, deletion workflow, admin support RPCs, notification Realtime |
-| `seed.sql` | — | 8 materials + current prices (no auth users or bookings) |
-| `security_audit.sql` | — | 9-check verification script in `supabase/tests/` |
+| `0009_part_a_hardening.sql` | 543 | Consolidated, hardened versions of the core functions and policies (exact UUID validation, row locks, state-machine checks, profile visibility policy, open-job detail) |
+| `0010_catalogue_alignment.sql` | 63 | Aligns the live catalogue with the eight seeded materials (including e-waste) |
+| `0011_fix_list_open_jobs.sql` | 46 | Fixes a PL/pgSQL OUT-parameter `id` name collision in `list_open_jobs` |
+| `0012_admin_review_and_verification.sql` | 309 | Phase 0: review metadata on `profiles`, `admin_users`, `admin_audit_log`, `is_admin()`, `admin_list_collectors`, `admin_review_collector`, `admin_list_audit`, `profiles` Realtime |
+| `0013_platform_enablers.sql` | 656 | Phases 1–5: `saved_addresses`, `notifications` + triggers, `support_requests`, deletion workflow, admin support RPCs, notification Realtime |
+| `0014_profile_avatars.sql` | 139 | Profile-picture columns on `profiles`, private `avatars` bucket (2 MB, jpeg/png/webp), four `storage.objects` policies, `set_my_avatar` / `clear_my_avatar` |
+| `0015_catalogue_expansion.sql` | 280 | Widens `materials.category` to 10 categories, adds 70 new materials and their initial prices (only where no price exists) |
+| `0016_area_length.sql` | 261 | Widens area to 2–64 (profiles nullable ≤ 64, bookings, saved addresses) and recreates `create_booking`, `update_my_profile`, `save_saved_address` |
+| `seed.sql` | — | 78 materials across 10 categories + current prices (no auth users or bookings) |
+| `security_audit.sql` | — | 10-check verification script in `supabase/tests/` |
 
 ### 7.14 Seed Data
 
-`supabase/seed.sql` creates eight active materials with one current price each:
+`supabase/seed.sql` (254 lines) creates **78 active materials across 10 categories**, each with one current reference price. The original eight materials keep the prices chosen for the `v1.1.0` seed (their slugs are hyphenated in the file):
 
 | Material | Slug | Category | Price (PKR/kg) | Paisa/kg |
 |---|---|---|---|---|
 | Newspaper | `newspaper` | paper | 30 | 3,000 |
 | Cardboard | `cardboard` | paper | 22 | 2,200 |
-| Plastic bottles (PET) | `plastic_bottles` | plastic | 60 | 6,000 |
-| Hard plastic | `hard_plastic` | plastic | 35 | 3,500 |
+| Plastic bottles (PET) | `plastic-bottles` | plastic | 60 | 6,000 |
+| Hard plastic | `hard-plastic` | plastic | 35 | 3,500 |
 | Aluminium | `aluminium` | metal | 320 | 32,000 |
-| Iron / steel | `iron_steel` | metal | 90 | 9,000 |
-| Glass bottles | `glass_bottles` | glass | 2 | 200 |
-| E-waste | `e_waste` | e_waste | 150 | 15,000 |
+| Iron / steel | `iron-steel` | metal | 90 | 9,000 |
+| Glass bottles | `glass-bottles` | glass | 2 | 200 |
+| E-waste | `e-waste` | e_waste | 150 | 15,000 |
 
-Prices are plausible demo values, not a market feed. The UI labels them "Reference price". The seed does not create auth users, bookings or transactions; those come from real sign-ups and use. The live project's seeded catalogue follows the Part A Step 7 checklist (which is why hard plastic is Rs 35, glass is Rs 2 and e-waste replaces copper compared with the earlier master-spec table) — see §16.2.
+Migration `0015_catalogue_expansion.sql` appends 70 further materials and their prices, grouped as follows:
+
+| Category | Materials | Examples (slug) |
+|---|---:|---|
+| paper | 9 | `office-paper`, `magazines-books`, `tetra-pak`, `pulp-trays` |
+| plastic | 12 | `hdpe-containers`, `ldpe-film`, `pvc-pipe`, `polystyrene`, `plastic-drums` |
+| metal | 15 | `copper-wire`, `brass`, `stainless-steel`, `tin-cans`, `rebar`, `auto-scrap` |
+| glass | 5 | `glass-jars`, `broken-glass`, `sheet-glass`, `mirror-glass` |
+| e_waste | 11 | `circuit-boards`, `cables-wires`, `mobile-phones`, `laptops-computers`, `ups-inverters` |
+| textile | 7 | `cotton-rags`, `denim`, `synthetic-fabric`, `jute-bags`, `carpets-rugs` |
+| rubber | 5 | `tyres`, `tyre-tubes`, `rubber-mats`, `footwear`, `rubber-hose` |
+| battery | 4 | `lead-acid-battery`, `ups-battery`, `lithium-ion-battery`, `dry-cell-battery` |
+| organic | 6 | `kitchen-waste`, `garden-waste`, `used-cooking-oil`, `timber`, `sawdust` |
+| construction | 4 | `bricks`, `concrete-rubble`, `ceramic-tiles`, `marble-offcuts` |
+
+Prices are plausible, operator-reviewed demo values, not a market feed; the UI labels them "Reference price". Migration `0015` inserts a default price for a new material only when no price row exists for it, so re-running the seed never rewrites a rate the operator has since changed; the original eight rows are untouched. Battery descriptions carry the safety note "Keep intact, tape terminals, do not puncture.", and organic materials note "sealed container" handling. The seed does not create auth users, bookings or transactions; those come from real sign-ups and use. The live project is still at the `v1.1.0` seed (eight materials) until `0015` and the updated seed are applied — see §16.3.
 
 ### 7.15 Money, Weight and Rounding Rules
 
@@ -1630,6 +1697,7 @@ Prices are plausible demo values, not a market feed. The UI labels them "Referen
 
 - `profiles` stores no address. A street address lives on the booking and is visible only to its customer and its assigned collector.
 - Phone numbers are never returned by `list_open_jobs` or `get_open_job`.
+- A profile picture is optional. It is stored in the private `avatars` bucket (JPEG/PNG/WebP, at most 2 MB) under the owner's `<uid>/` folder; any signed-in user can view it through a one-hour signed URL, and removing it clears `avatar_path` so the UI shows initials. Weigh proof photos and documents are not collected.
 - Customer name and phone appear to the assigned collector after acceptance (the `profiles` RLS counterpart rule for paired bookings); the collector's name and phone appear to the customer once assigned.
 - No analytics SDK, crash reporter, ad SDK or third-party tracker is included.
 - Completed and cancelled bookings are retained for history. There is no automatic deletion in v1/v1.1. Account deletion is a request workflow for support, not an immediate delete.
@@ -1637,19 +1705,20 @@ Prices are plausible demo values, not a market feed. The UI labels them "Referen
 
 ### 7.17 Security Audit
 
-`supabase/tests/security_audit.sql` runs nine checks after every migration:
+`supabase/tests/security_audit.sql` (105 lines) runs ten checks after every migration:
 
 1. RLS is enabled on every table in `public`.
 2. No `INSERT`/`UPDATE`/`DELETE` table grants exist for `anon` or `authenticated`.
 3. No `anon` execute grants exist on functions in `public`.
 4. No RLS-enabled table is missing a policy.
 5. `material_current_prices` keeps `security_invoker = true`.
-6. The seed reports 8 active materials and 8 priced materials.
+6. The seed reports 78 active materials and 78 priced materials (updated in `0015`; the live `v1.1.0` run checked 8).
 7. Every price is inside the allowed range.
-8. Every Phase 1–5 RPC is `SECURITY DEFINER` with a fixed `search_path` and no `anon` execute grant.
+8. Every hardened RPC — the Phase 1–5 functions plus `set_my_avatar` and `clear_my_avatar` — is `SECURITY DEFINER` with a fixed `search_path` and no `anon` execute grant.
 9. Saved addresses, notifications and support requests have RLS enabled.
+10. The private `avatars` bucket exists (not public, 2 MB limit, jpeg/png/webp) and the `storage.objects` policies for it are present.
 
-The live audit run on 21 December 2026 passed **9/9**.
+The live audit run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed. The updated ten-check script has not yet been run against the live project because `0014`–`0016` are still pending application.
 
 ---
 
@@ -1663,13 +1732,15 @@ The interface is designed to feel like a **carefully kept paper ledger in a scra
 
 **The five signature elements**
 
-1. **Paper ground.** The app background is `#F7F2E8` with a barely visible procedural grain (a custom painter drawing low-opacity ink dots). Cards are `#FFFDF7` with a 1 px `#D8CEBB` rule and no soft blurred shadow.
+1. **Paper ground.** The app background is `#F5F1E7` with a barely visible procedural grain (a custom painter drawing low-opacity ink dots). Cards are `#FFFDF8` with a 1 px `#DAD0BD` rule and no soft blurred shadow.
 2. **Ledger rows.** Label on the left, mono value on the right, separated by a hairline divider. Used for prices, booking items, totals and earnings.
 3. **Weigh slip.** A receipt-shaped card with a dotted perforation line, `SLIP NO` in mono, the item table and a double rule above the total (`WeighSlipCard`, `PerforatedDivider`).
 4. **Rubber stamps.** Status chips rendered as slightly rotated outlined stamps in mono uppercase: `REQUESTED`, `ACCEPTED`, `IN PROGRESS`, `WEIGHED`, `COMPLETED`, `CANCELLED`. Every stamp includes an icon and text, never colour alone (`StampChip`).
-5. **Tactile primary button.** Moss fill, 1 px ink border, hard 2 px offset ink shadow (blur 0); on press it translates 2 px and the shadow collapses over 120 ms.
+5. **Tactile primary button.** Forest/moss fill with white text, hard 2 px offset forest-deep shadow (blur 0, light theme only — removed in dark); on press it translates 2 px and the shadow collapses over 120 ms.
 
 **Typography** uses a deliberate triple stack: **Fraunces** for display titles and hero totals, **Inter Tight** for UI and body text, and **IBM Plex Mono** for labels, statuses, weights and money rows. No fourth family is used.
+
+**Kraft Ledger 2.0 (post-`v1.1.0`).** The redesign anchors the palette to the SmartKabari logo: forest `#0B4A26`, leaf `#128309` and lime `#78CA10` accent the warm paper and dark ink. Android launcher icons (adaptive plus legacy, five densities) and an Android 12+ splash are generated from the logo by `tools/generate_brand_assets.py`; the logo emblem is bundled under `assets/brand/` and drawn with `BrandMark` on Welcome and in the Dev Gallery. Shared widgets (cards, buttons, `StatusBanner`, `SegmentedControl`, `StampChip`, `ActionGrid`, `ProfileAvatar`, the area picker) were reworked on the same tokens without changing the two-role flows.
 
 **Anti-slop rules applied during review**
 
@@ -1694,20 +1765,25 @@ The palette lives in `lib/core/theme/app_colors.dart`, with light and dark sets;
 
 | Token | Hex | Use |
 |---|---|---|
-| `paper` | `#F7F2E8` | App background |
-| `paperRaised` | `#FFFDF7` | Cards, sheets, inputs |
-| `ink` | `#16201A` | Primary text, borders, icons |
-| `inkSoft` | `#4E5A50` | Secondary text |
-| `inkMuted` | `#626B61` | Captions, metadata |
-| `rule` | `#D8CEBB` | Hairline dividers, input borders |
-| `ruleStrong` | `#B9AC94` | Emphasised divider |
-| `moss` | `#1F4D36` | Primary action, success |
-| `mossDeep` | `#143324` | Pressed / active |
-| `mossSoft` | `#DDE7DC` | Success tint |
+| `paper` | `#F5F1E7` | App background |
+| `paperRaised` | `#FFFDF8` | Cards, sheets, inputs |
+| `paperSunken` | `#EFE9DC` | Recessed / grouped areas |
+| `ink` | `#14201A` | Primary text, borders, icons |
+| `inkSoft` | `#44524A` | Secondary text |
+| `inkMuted` | `#66736A` | Captions, metadata |
+| `rule` | `#DAD0BD` | Hairline dividers, input borders |
+| `ruleStrong` | `#B7AA92` | Emphasised divider |
+| `forest` (alias `moss`) | `#0B4A26` | Primary action (logo forest), success |
+| `forestDeep` (alias `mossDeep`) | `#033A1A` | Pressed / active, hard shadow |
+| `leaf` | `#128309` | Brand leaf-green accents |
+| `leafSoft` | `#E6F4E6` | Leaf tint |
+| `lime` | `#78CA10` | Logo lime accent |
+| `mossSoft` | `#DCEFE0` | Success tint |
+| `onForest` | `#FFFFFF` | Text/icons on forest fills (selected segments, buttons) |
 | `ochre` | `#B4740A` | Accent underline, stamp borders (not small text) |
 | `ochreInk` | `#8A5A00` | Accent text |
 | `ochreSoft` | `#F2E3C4` | Warning tint |
-| `kraft` | `#E6D7BB` | Decorative blocks, tab bar base |
+| `kraft` | `#E9DCC3` | Decorative blocks, tab bar base |
 | `rust` | `#A33A24` | Destructive, error |
 | `rustSoft` | `#F3DDD6` | Error tint |
 | `teal` | `#2C5F63` | Weighed / info |
@@ -1717,19 +1793,27 @@ The palette lives in `lib/core/theme/app_colors.dart`, with light and dark sets;
 
 | Token | Hex |
 |---|---|
-| `night` | `#10140E` |
-| `nightRaised` | `#191F17` |
-| `nightSurface` | `#1F261D` |
-| `paperText` | `#EFE9DA` |
-| `textSoft` | `#C3CABD` |
-| `textMuted` | `#9DA695` |
-| `nightRule` | `#343C32` |
-| `mossLight` | `#8FC29B` |
+| `night` | `#0E130F` |
+| `nightRaised` | `#161D18` |
+| `nightSurface` | `#121914` |
+| `paperText` | `#EDF2EC` |
+| `textSoft` | `#B8C4BA` |
+| `textMuted` | `#8E9B91` |
+| `nightRule` | `#2A342D` |
+| `nightRuleStrong` | `#3B473F` |
+| `nightPrimary` | `#2FBF63` |
+| `nightPrimaryDeep` | `#B7E2BF` |
+| `nightPrimarySoft` | `#17301E` |
+| `nightLeaf` | `#78CA10` |
+| `nightLeafSoft` | `#17301E` |
+| `nightOnPrimary` | `#06170D` |
+| `nightKraft` | `#2A2F27` |
+| dark `lime` | `#9BEA2A` |
 | `ochreLight` | `#E8B65E` |
 | `rustLight` | `#E68E77` |
 | `tealLight` | `#8CC3C7` |
 
-In dark mode the primary button is `mossLight` with `night` text, primary text is `paperText` on `night`, derived tints are darkened (`ruleStrong` `#4A5548`, `mossDeep` `#B7E2BF`, `mossSoft` `#223026`, `ochreSoft` `#332A18`, `kraft` `#2A332A`, `rustSoft` `#3A241F`, `tealSoft` `#1F3032`), and grain opacity is reduced. Both themes are first-class and tested.
+In dark mode the primary button uses `nightPrimary` with `nightOnPrimary` text, primary text is `paperText` on `night`, derived tints are darkened (`ochreSoft` `#332A18`, `kraft` `#2A2F27`, `rustSoft` `#3A241F`, `tealSoft` `#1F3032`), the hard button shadow is removed, and grain opacity is reduced. `KraftColors.isDark` is derived from the paper luminance (< 0.2). Both themes are first-class and tested, including palette and contrast assertions in `test/core/theme_test.dart`.
 
 **Space, radius, elevation, motion** (`lib/core/theme/app_tokens.dart`)
 
@@ -1737,7 +1821,7 @@ In dark mode the primary button is `mossLight` with `night` text, primary text i
 |---|---|
 | Spacing | 4, 8, 12, 16, 24, 32, 48 |
 | Radius | `xs` 2, `sm` 4 (controls), `md` 8 (cards), `lg` 12 (sheet tops only) |
-| Elevation | Cards: none. Primary button: hard `Offset(2, 2)` ink shadow with `blurRadius: 0` |
+| Elevation | Cards: none. Primary button: hard `Offset(2, 2)` forest-deep shadow with `blurRadius: 0` in light mode only (`KraftColors.hardShadow`; empty in dark) |
 | Durations | `durationFast` 120 ms, `durationBase` 180 ms, `durationSlow` 240 ms |
 | Curves | `easeOutCubic` enter, `easeInCubic` exit |
 
@@ -1771,7 +1855,12 @@ Shared widgets live in `lib/core/widgets/widgets.dart` and `offline_banner.dart`
 | Widget | Purpose |
 |---|---|
 | `PaperScaffold` | Paper background with procedural grain, safe area, optional app bar, bottom bar and padding |
+| `PageHeader` | Screen-level kicker, Fraunces title, optional subtitle, back button and trailing action |
+| `AppCard` | Raised paper card with hairline rule, consistent padding and optional onTap |
 | `SectionHeader` | Mono uppercase kicker + Fraunces title, optional action link |
+| `ActionGrid` / `ActionTile` | Equal-width quick-action tiles (icon, label, optional badge/hint); Home uses a 2×3 grid |
+| `FilterChipRow` | Horizontally scrollable filter/segment chips |
+| `BrandMark` | Logo emblem / hero / wordmark from `assets/brand/`, plus the tagline "Turn your waste into value" |
 | `LedgerTabBar` / `LedgerTabItem` | Custom 4-tab bottom bar with icon, label and ochre active underline |
 | `PerforatedDivider` | Dotted/dashed rule painter used in slips and receipts |
 | `showLedgerSheet` | Themed bottom sheet helper (paper surface, 12 radius top, 45% scrim) |
@@ -1783,10 +1872,11 @@ Shared widgets live in `lib/core/widgets/widgets.dart` and `offline_banner.dart`
 | `PrimaryButton` | Moss filled button with hard shadow, press translation, loading spinner and disabled state while loading; minimum height 48 |
 | `SecondaryButton` | Outlined 1.5 px ink or rust (`danger`) button |
 | `AppTextField` | Visible label, focus ring, helper/error text below, optional password toggle, semantics label |
+| `AppDropdownField` | Read-only field look-alike that opens a picker sheet, with label, value/hint and error text |
 | `KgField` | Kilograms input with up to 3 decimals, mono `kg` suffix, converts to integer grams, 100–500,000 g default range |
-| `AreaDropdown` | Dropdown over the ten Islamabad areas with semantics label |
+| `AreaDropdown` / `showAreaPicker` | Searchable area picker (271 Islamabad areas in six groups, typed "Other" limited to 2–64 characters) with semantics label; `AreaPickerSheet` backs both the form field and the Jobs filter |
 | `SlotPicker` | Horizontal date choice (today … +14) and three time-window chips; scales height with text scaling |
-| `SegmentedControl<T>` | Generic two-or-more segment switch (pickups Active/Completed, admin tabs, earnings periods) |
+| `SegmentedControl<T>` | Generic two-or-more segment switch (pickups Active/Completed, admin tabs, earnings periods, profile Appearance); supports a dense variant and a `semanticLabel` |
 | `showAppSnack` | Themed snackbar with error variant |
 | `showConfirmDialog` | Destructive/confirm dialog returning `Future<bool>` |
 
@@ -1797,22 +1887,23 @@ Shared widgets live in `lib/core/widgets/widgets.dart` and `offline_banner.dart`
 | `MoneyText` / `MoneyStyle` | Formats paisa as `Rs 1,240` / `Rs 1,240.50` in hero, body or mono style with tabular figures |
 | `PriceTag` | `Rs 30/kg` in mono |
 | `LedgerRow` | Label/value row with hairline divider, optional leading icon and strong emphasis |
-| `StampChip` | Rotated outlined status stamp with icon + uppercase label |
+| `StampChip` | Rotated outlined status stamp with icon + uppercase label; `StampChip.account` renders PENDING / ACTIVE / SUSPENDED for profiles |
 | `WeighSlipCard` | Receipt-shaped container with slip header and perforation |
 | `ReceiptCard` | Complete cash receipt layout |
 | `BookingTimeline` | Six-state progress timeline with the current step highlighted and per-step semantics |
 | `SkeletonBox` / `SkeletonCard` / `LoadingBlock` | Static loading skeletons (no looping shimmer) |
 | `EmptyState` | Icon, title, specific message and optional action |
 | `ErrorState` | Mapped failure message with Retry only when `failure.isRetryable`; semantics live region |
+| `ProfileAvatar` | Circular avatar with network image (signed URL), initials fallback, optional camera badge and upload spinner |
 | `InfoNote` | Helper/disclaimer band with icon |
-| `StatusBanner` / `BannerTone` | Inline success / warning / error / info banner |
+| `StatusBanner` / `BannerTone` | Inline info / success / warning / error banner with optional title, icon and action label/callback |
 | `OfflineBanner` | App-wide offline live region with a "Retry" action and periodic health ping while offline |
 
 **Feature widgets**
 
 | Feature | Widget |
 |---|---|
-| Catalog | `MaterialRow`, `CategoryChips` |
+| Catalog | `MaterialRow`, `CategoryChips`, shared `category_meta.dart` (labels, icons, safety notes, curated price strip) |
 | Estimate | `EstimateLineTile`, `MaterialPickerSheet` |
 | Request | `SummaryBlock` |
 | Pickups | `PickupCard` |
@@ -1821,6 +1912,7 @@ Shared widgets live in `lib/core/widgets/widgets.dart` and `offline_banner.dart`
 | Notifications | `NotificationBell` (unread badge + semantic label "Activity, N unread") |
 | Admin | `AdminEntryButton` |
 | Auth | Shared `auth_widgets.dart` (password fields, error banner, resend button with cooldown) |
+| Onboarding | Welcome composes `BrandMark`; walkthrough uses shared buttons and typography |
 
 Usage rules: one primary CTA per screen; secondary actions below or as text links; all tappables at least 48×48 dp; `Semantics` labels on icon-only controls and live regions for banners and status messages.
 
@@ -1922,12 +2014,13 @@ Dark mode is implemented from the same token names via a `ThemeExtension`; featu
 
 ### 8.11 Branding and Launcher Icon
 
-The launcher icon applies the Kraft Ledger identity at the Android system level:
+Branding is derived from the SmartKabari logo and regenerated by the checked-in `tools/generate_brand_assets.py`:
 
-- Background colour `#1F4D36` (moss), declared as `ic_launcher_background` in `values/colors.xml`.
-- Foreground: a rounded paper slip (`#F7F2E8`) with "SK" in a Georgia serif and an ochre underline bar, composited over the moss background.
-- Legacy `ic_launcher.png` and adaptive `ic_launcher_foreground.png` are provided in `mipmap-mdpi`, `hdpi`, `xhdpi`, `xxhdpi` and `xxxhdpi`; `mipmap-anydpi-v26/ic_launcher.xml` defines the adaptive icon.
-- The icon was generated once with a local script and committed as PNG/XML resources; it replaces the default Flutter icon in both debug and release builds.
+- **Palette.** The logo's forest `#0B4A26`, deep forest `#033A1A`, leaf `#128309` and lime `#78CA10` anchor the Kraft Ledger 2.0 light and dark palettes (§8.2).
+- **Brand assets.** `assets/brand/` holds `logo_emblem.png` (the logo tile with the wordmark erased), `logo_full.png` and `logo_full_1024.png`. `BrandMark` (emblem, hero, wordmark) draws them on Welcome and in the Dev Gallery, alongside the tagline "Turn your waste into value".
+- **Launcher icon.** Adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`) with foreground PNGs and legacy `ic_launcher.png` in `mipmap-mdpi`, `hdpi`, `xhdpi`, `xxhdpi` and `xxxhdpi`; background `#033A1A` (forest deep) declared as `ic_launcher_background` in `values/colors.xml`.
+- **Splash.** Android 12+ uses `values-v31/styles.xml` and `values-night-v31/styles.xml` with `windowSplashScreenBackground` paper `#F5F1E7` (light) or night `#0E130F` (dark) and `windowSplashScreenAnimatedIcon` `@mipmap/ic_launcher`; earlier Android uses `drawable*/launch_background.xml` with `ic_splash_logo` in five densities and the same day/night background colours.
+- The icons, splash images and brand exports are committed as PNG/XML resources and replace the default Flutter icon in both debug and release builds; re-running the script rebuilds every density from the source logo.
 
 ### 8.12 Screenshots and Visual Evidence
 
@@ -1937,7 +2030,7 @@ The launcher icon applies the Kraft Ledger identity at the Android system level:
 - Evidence captures: mapped login error (`24-login-error-light.png`), booking detail weighed/completed states, and TalkBack focus rings on home, booking detail, collector jobs and weigh.
 - 200% text-scale captures for request (top and CTA) and weigh (top, CTA, dark).
 
-The full index is in [Appendix E](#appendix-e---screenshot-index). Screens added in `v1.1.0` (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review, Settings section in Profile) are covered by widget tests and static review but **do not yet have device screenshots** — see §12.11.
+The full index is in [Appendix E](#appendix-e---screenshot-index). Screens added in `v1.1.0` (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review, Settings section in Profile) and the post-`v1.1.0` Kraft Ledger 2.0 redesign (logo palette and widgets, area picker, expanded catalogue, profile pictures, launcher icon and splash) are covered by widget tests and static review but **do not yet have device screenshots** — see §12.11.
 
 ---
 
@@ -2019,7 +2112,7 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 | **Purpose** | First-run entry that explains the two roles in one screen and routes a new visitor to the right sign-up form without a marketing landing page. |
 | **Entry** | First launch when `settings.welcomeSeen` is false; any redirect while signed out before the flag is set; "Sign out" from Profile returns here via the router gate. |
 | **Data & state** | `settingsControllerProvider` (welcome flag), `authSessionProvider` / `authControllerProvider` for the signed-in listener, `context.go`. Completing onboarding marks `welcomeSeen` and a per-role `walkthroughSeen`. |
-| **Layout** | `PaperScaffold` with a mono `WELCOME` kicker, the Fraunces headline **SmartKabari**, the line "Scrap pickup, weighed honestly.", and an editorial paragraph. Two role cards: **I have scrap to sell** (kicker `FOR HOUSEHOLDS & SHOPS`, CTA "Continue as customer" → `/signup?role=customer`) and **I collect scrap** (kicker `FOR KABARIWALAS`, CTA "Continue as kabariwala" → `/signup?role=collector`). Below: "How it works" (walkthrough), "I already have an account" (login), and small links to Help & FAQ, Privacy and Terms. |
+| **Layout** | `PaperScaffold` with the `BrandMark` logo emblem (120 dp), the Fraunces wordmark **SmartKabari** and the tagline "Turn your waste into value", followed by an editorial paragraph. Two role cards: **I have scrap to sell** (kicker `FOR HOUSEHOLDS & SHOPS`, CTA "Continue as customer" → `/signup?role=customer`) and **I collect scrap** (kicker `FOR KABARIWALAS`, CTA "Continue as kabariwala" → `/signup?role=collector`). Below: "How it works" (walkthrough), "I already have an account" (login), and small links to Help & FAQ, Privacy and Terms. |
 | **States** | Static; no async state. Buttons are disabled while navigating. |
 | **Rules & checks** | Welcome is only shown while signed out or during onboarding; the redirect gate sends a signed-in user straight to their role home. Help, Privacy and Terms remain reachable for signed-out visitors. |
 | **Verification** | `test/features/onboarding/onboarding_test.dart`. |
@@ -2188,7 +2281,7 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 | **Purpose** | Dashboard answering three questions at a glance: is there an active pickup, what is my scrap worth today, and what can I do next. |
 | **Entry** | First customer tab; post-login role home; tapping a notification that maps to home. |
 | **Data & state** | `homeControllerProvider` combines the current profile, the active pickup (latest non-terminal booking with items), the recent completed booking with a receipt, and the catalogue view; `notificationBell` unread count. Refresh on pull-to-refresh, resume and reconnect. |
-| **Layout** | Header: `SMARTKABARI` wordmark, notification bell, monogram button to Profile. Greeting "Assalam-o-Alaikum, <first name>" and "Sell your scrap at today's rates, weighed honestly." **ACTIVE PICKUP** card: status stamp (e.g. *In progress*) or "Nothing scheduled", booking slip, item count and area, estimated total, "Track pickup" CTA. **SHORTCUTS / Quick actions** grid: Estimate value, Book a pickup, Saved addresses, Pickups, Support. **What your scrap is worth** section: `Reference rates · updated <age>` and up to three price rows with "See all" → Rates; trust line "Server-calculated totals · Cash on pickup · Admin-approved kabariwalas". **RECENT RECEIPT** card with last payout and "View receipt". |
+| **Layout** | Header: moss kicker `ISLAMABAD · SCRAP LEDGER`, greeting **Assalam-o-Alaikum, <first name>** (`h2`), notification bell and a 48 dp `ProfileAvatar` (signed URL when the profile has a picture, otherwise initials) that opens Profile. **"What’s your scrap worth?"** `AppCard` with caption "Live rates for Islamabad" or "Rates updated <relativePriceAge>" and `PrimaryButton` "Estimate value". **QUICK ACTIONS / What do you need?** `SectionHeader` over a 2×3 `ActionGrid` of six equal tiles: Book a pickup, Rates, Pickups (active-count badge), Saved addresses, Activity, Support. **TODAY'S RATES / Live scrap rates** `SectionHeader` with "See all" → Rates, then up to six curated price rows from `curatedPriceStrip`, and the trust line "Server-calculated totals · Cash on pickup · Admin-approved kabariwalas". **ACTIVE PICKUP**: "In progress" or "Nothing scheduled" with the active booking card and "Track pickup" CTA. **RECENT / Latest pickups**: the latest completed pickup and "View receipt" when present. |
 | **States** | Loading skeletons (`SkeletonCard`); error states for pickups and rates with Retry; empty active state ("No active pickup. Estimate your scrap to get started."); no prices ("No reference prices are available yet."); no receipt yet (card omitted). |
 | **Rules & checks** | Home is read-only; it never computes totals — it displays `estimatedTotalPaisa`, `finalTotalPaisa` and status labels returned by the server. It uses `PaperScaffold`, `SectionHeader`, `LedgerRow`, `StampChip`, `MoneyText` and feature cards only. |
 | **Verification** | `test/features/home/home_screen_test.dart`. Screenshots `02-home-light.png`, `03-home-dark.png`. |
@@ -2199,11 +2292,11 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 |---|---|
 | **Route** | `/customer/catalog` |
 | **Owner** | Nouman (Part B) |
-| **Source** | `lib/features/catalog/presentation/catalog_screen.dart`, `catalog/application/catalog_controller.dart`, widgets `MaterialRow`, `CategoryChips` |
+| **Source** | `lib/features/catalog/presentation/catalog_screen.dart`, `catalog/application/catalog_controller.dart`, widgets `MaterialRow`, `CategoryChips`, shared `widgets/category_meta.dart` |
 | **Purpose** | Shows every active material with its current admin-published reference price per kg, with search, category filters and sorting. |
 | **Entry** | Customer shell tab **Rates**; Home → "See all". |
 | **Data & state** | `catalogControllerProvider` reads `material_current_prices` via `CatalogRepository.watchMaterials()` (Realtime refresh) with pull-to-refresh fallback; local UI state for search text, category and sort option. |
-| **Layout** | Header `CATALOG` / **Materials** with a mono line "Price list refreshed <relative age>" derived from the latest `updatedAt`. Search field (semantic label "Search"), Sort menu (Listed order, Name A–Z, Price high to low, Recently updated) and horizontal `CategoryChips` (All, Paper, Plastic, Metal, Glass, E-waste). `ListView.builder` of `MaterialRow`: name, category/description snippet and `PriceTag` (`Rs 30/kg`). Tapping opens `/customer/catalog/<id>`. |
+| **Layout** | `PageHeader` with kicker `CATALOGUE`, title **Scrap rates** and a mono line "Price list refreshed <relative age>" derived from the latest `updatedAt`. Search field (semantic label "Search"), a Sort action (tooltip "Sort by"; Listed order, Name A–Z, Price high to low, Recently updated) and horizontal `CategoryChips` built from the 10 categories (All, Paper, Plastic, Metal, Glass, E-waste, Textile, Rubber, Battery, Organic, Construction). When a category is selected, a `StatusBanner` shows that category's safety note (for example battery handling). Without a category the list is grouped by category with section headers; with a category, search or sort it is a flat `ListView.builder` of `MaterialRow`: name, category/description snippet and `PriceTag` (`Rs 30/kg`). Tapping opens `/customer/catalog/<id>`. |
 | **States** | Loading skeleton list; error state "We could not load the reference prices." with Retry; empty catalogue "No materials listed yet"; filtered-empty "Nothing matches "<query>"" with "Clear search" or "No <category> materials listed" with "Show all". |
 | **Rules & checks** | Only active materials are shown (view filter). Filtering is case-insensitive over name, slug and category; sort is client-side. Prices are always labelled as reference rates. |
 | **Verification** | `test/features/catalog/catalog_controller_test.dart`, `catalog_screen_test.dart`. Screenshots `04-catalog-light.png`, `04-catalog-dark.png`. |
@@ -2218,7 +2311,7 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 | **Purpose** | Explains one material: what is accepted, what is not, how the rate is applied, and worked price examples, then starts an estimate with it. |
 | **Entry** | Tap a row in Catalogue; "Estimate with this" from elsewhere. |
 | **Data & state** | Reads the catalogue provider and finds the material by id; no separate network call. Estimate hand-off passes the material via `state.extra` and the estimate draft. |
-| **Layout** | Kicker `MATERIAL`, Fraunces material name, category chip, "Reference price · updated <age>", hero price in mono (`Rs 320/kg`), description, **Accepted / Not accepted** guidance lists (material-specific copy for newspaper, cardboard, PET, hard plastic, aluminium, iron/steel, glass, e-waste), `PRICE EXAMPLE` card (`1 kg = Rs …`, `10 kg = Rs …`, with the note "Example only — final amount uses the weight recorded at pickup."), `InfoNote` "Final price is based on the weight recorded at pickup. This is a reference rate.", `PrimaryButton` "Estimate with this" and secondary "Add to estimate". |
+| **Layout** | Kicker `MATERIAL`, Fraunces material name, category chip (one of the 10 categories), "Reference price · updated <age>", hero price in mono (`Rs 320/kg`), description, **Accepted / Not accepted** guidance lists (material-specific copy for the original eight materials, with category-level guidance for the new categories and safety notes for batteries and organic materials), `PRICE EXAMPLE` card (`1 kg = Rs …`, `10 kg = Rs …`, with the note "Example only — final amount uses the weight recorded at pickup."), `InfoNote` "Final price is based on the weight recorded at pickup. This is a reference rate.", `PrimaryButton` "Estimate with this" and secondary "Add to estimate". |
 | **States** | Loading skeleton; not found ("This material is no longer listed." with Back); error with Retry; loaded. |
 | **Rules & checks** | The 10 kg example is computed with `Pricing.lineTotalPaisa(10000, price)` so it uses the same rounding rule as the server. Nothing is written to the database from this screen. |
 | **Verification** | `test/features/catalog/material_detail_test.dart`. Screenshots `05-material-detail-light.png`, `05-material-detail-dark.png`. |
@@ -2248,9 +2341,9 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 | **Purpose** | Collects address, area, date, time window, notes and material weights, then submits one `create_booking` call. |
 | **Entry** | Estimate → "Continue to request"; Home → "Book a pickup"; Receipt → "Book again" (prefills items). |
 | **Data & state** | `requestFormControllerProvider` holds form fields and the item lines; reads saved addresses (`savedAddressesControllerProvider`) and the catalogue for current prices; submits `CreateBookingInput` to `customerBookingRepositoryProvider.createBooking(...)`; on success navigates to `/customer/pickups/<id>?created=1`. |
-| **Layout** | Title **Request pickup**. `PICKUP` section: optional "Saved addresses" chips ("Use <label>: <address>") that fill address and area; Address (multi-line), Area (`AreaDropdown` over the ten Islamabad areas), City (read-only "Islamabad"). `MATERIALS` section: list of item lines with material name, `KgField` weight, line estimate and remove; "Add material" (`MaterialPickerSheet`, max 8). `Date` and `Pickup window` via `SlotPicker` (today to +14 days; Morning 9 am–12 pm, Afternoon 12–3 pm, Evening 3–6 pm). `NOTES` section: optional notes (≤ 300). `SummaryBlock` with estimated total (labelled estimate) and the "Price subject to actual weight" note. `PrimaryButton` "Send request". |
+| **Layout** | `PageHeader` with title **Request pickup**. `PICKUP` section: optional "Saved addresses" chips ("Use <label>: <address>") that fill address and area; Address (multi-line), Area (`AreaDropdown` / `showAreaPicker`: searchable list of 271 areas in six groups plus typed "Other", 2–64 characters), City (read-only "Islamabad"). `MATERIALS` section: list of item lines with material name, `KgField` weight, line estimate and remove; "Add material" (`MaterialPickerSheet`, max 8). `Date` and `Pickup window` via `SlotPicker` (today to +14 days; Morning 9 am–12 pm, Afternoon 12–3 pm, Evening 3–6 pm). `NOTES` section: optional notes (≤ 300). `SummaryBlock` with estimated total (labelled estimate) and the "Price subject to actual weight" note. `PrimaryButton` "Send request". |
 | **States** | Loading rates skeleton; rates error banner with "Try again"; empty items; per-field validation errors; submitting; mapped server errors; success navigation. |
-| **Rules & checks** | Address 10–160 characters after trimming; area from the configured list; date is a calendar date from today to +14 days (`INVALID_DATE`); slot one of three (`INVALID_SLOT`); 1–8 unique materials, 100–500,000 g each (`INVALID_QUANTITY`); notes ≤ 300. The client never sends a total or price. Server errors map to focused guidance: `PRICE_MISSING` shows "Refresh rates and try again" and a rate-refresh action; `INVALID_DATE`/`INVALID_SLOT` focus the picker; `INVALID_QUANTITY` focuses the first invalid weight. Double-tap is blocked while submitting. Date picker labels are never converted through UTC. |
+| **Rules & checks** | Address 10–160 characters after trimming; area chosen from the picker or typed as "Other" (2–64 characters after trimming; empty shows "Choose your area."); date is a calendar date from today to +14 days (`INVALID_DATE`); slot one of three (`INVALID_SLOT`); 1–8 unique materials, 100–500,000 g each (`INVALID_QUANTITY`); notes ≤ 300. The client never sends a total or price. Server errors map to focused guidance: `PRICE_MISSING` shows "Refresh rates and try again" and a rate-refresh action; `INVALID_DATE`/`INVALID_SLOT` focus the picker; `INVALID_QUANTITY` focuses the first invalid weight. Double-tap is blocked while submitting. Date picker labels are never converted through UTC. |
 | **Verification** | `test/features/request/request_screen_test.dart`; date/slot rules in `test/core/validators_test.dart` and `test/core/formatting_test.dart`. Screenshots `08-request-light.png`, `08-request-dark.png`, plus 200% text-scale captures `08-request-200-light.png` (top) and `08-request-200-bottom-light.png` (CTA). |
 
 #### 9.3.7 Pickups
@@ -2308,27 +2401,27 @@ The screenshot numbers refer to files in `docs/screenshots/`; the complete mappi
 | **Purpose** | Lets a customer store labelled pickup addresses (home, shop) once and reuse them while requesting a pickup. |
 | **Entry** | Home → "Saved addresses"; Profile → "Saved addresses"; Request pickup → "Saved addresses" (optional selector). |
 | **Data & state** | `savedAddressesControllerProvider` lists the customer's own rows (RLS) and calls `save_saved_address(label, addressLine, area, city, addressId?)` and `delete_saved_address(id)`; no direct table writes. |
-| **Layout** | Title **Saved addresses**; `ADDRESSES` list where each card shows the label in Fraunces, the street address, "`<area> · <city>`" in mono, an edit icon (`Edit <label>`) and a delete icon (`Delete <label>`); `PrimaryButton` "Add address". The add/edit form is a `showLedgerSheet` bottom sheet with fields Label (hint "For example Home or Shop"), Address, Area (`AreaDropdown`), City (read-only "Islamabad"), and buttons "Save address" / "Update address" and "Cancel". |
+| **Layout** | Title **Saved addresses**; `ADDRESSES` list where each card shows the label in Fraunces, the street address, "`<area> · <city>`" in mono, an edit icon (`Edit <label>`) and a delete icon (`Delete <label>`); `PrimaryButton` "Add address". The add/edit form is a `showLedgerSheet` bottom sheet with fields Label (hint "For example Home or Shop"), Address, Area (`AreaDropdown` / `showAreaPicker`, 271 areas or typed "Other"), City (read-only "Islamabad"), and buttons "Save address" / "Update address" and "Cancel". |
 | **States** | Loading; error with Retry; empty "No saved addresses — Save your home or shop address once and reuse it when booking a pickup."; loaded; saving; delete confirmation dialog "Delete this address? — Saved address "<label>" will be removed." with Cancel / Delete. |
-| **Rules & checks** | Label 1–40 characters, unique per customer (`DUPLICATE_LABEL` → "You already have a saved address with that label."); address 10–160; area from the list; city "Islamabad". Maximum 10 addresses (`ADDRESS_LIMIT` → "You can save up to 10 addresses."). Only customers can use these RPCs (`FORBIDDEN` for other roles). Success snackbars: "Address saved.", "Address updated.", "Address deleted." |
+| **Rules & checks** | Label 1–40 characters, unique per customer (`DUPLICATE_LABEL` → "You already have a saved address with that label."); address 10–160; area from the picker or typed "Other", 2–64 characters (`Validators.area`, enforced again by `save_saved_address` in `0016`); city "Islamabad". Maximum 10 addresses (`ADDRESS_LIMIT` → "You can save up to 10 addresses."). Only customers can use these RPCs (`FORBIDDEN` for other roles). Success snackbars: "Address saved.", "Address updated.", "Address deleted." |
 | **Verification** | `test/features/addresses/saved_addresses_test.dart`; RPC rules in migration `0013`. No device screenshot yet (§12.11). |
 
 #### 9.3.11 Profile — Customer Mode
 
-The profile screen is shared by both roles and is described once here; the collector-specific sections are in §9.4.7. Customer mode shows the identity card, edit form and the preference, alert and link tiles; it does not show collector statistics.
+The profile screen is shared by both roles and is described once here; the collector-specific sections are in §9.4.7. Customer mode shows the avatar and identity block, the personal-details and account-status cards, and the preference, alert and link tiles; it does not show collector statistics and has no `PageHeader` (the avatar and name lead the page).
 
 | Field | Detail |
 |---|---|
 | **Route** | `/customer/profile` (and `/collector/profile`) |
-| **Owner** | Nouman (Part B base + edit form); Hasnain (Part C collector summary); Sajid (Phase 4–5 theme, alerts, Activity tile, support/legal links, deletion badge) |
-| **Source** | `lib/features/profile/presentation/profile_screen.dart`, `profile/application/profile_edit_controller.dart`, `settings/application/settings_controller.dart`, `admin/presentation/admin_entry_button.dart` |
-| **Purpose** | Lets the user view and edit name, phone, area and city; change appearance and alert preferences; open Activity and saved addresses; and reach support, help, legal pages and (for allowlisted admins) the Admin Review console. |
+| **Owner** | Nouman (Part B base + edit form); Hasnain (Part C collector summary); Sajid (Phase 4–5 theme, alerts, Activity tile, support/legal links, deletion badge; post-`v1.1.0` profile pictures) |
+| **Source** | `lib/features/profile/presentation/profile_screen.dart`, `profile/application/profile_edit_controller.dart`, `profile/application/avatar_controller.dart`, `settings/application/settings_controller.dart`, `admin/presentation/admin_entry_button.dart` |
+| **Purpose** | Lets the user set a profile picture, view and edit name, phone, area and city; change appearance and alert preferences; open Activity and saved addresses; and reach support, help, legal pages and (for allowlisted admins) the Admin Review console. |
 | **Entry** | Shell tab **Profile**; Home monogram button. |
-| **Data & state** | `currentProfileProvider`; `profileEditControllerProvider` calls `update_my_profile`; `settingsControllerProvider` persists theme and alert switches locally; `notificationsControllerProvider` supplies the unread count; `adminStatusProvider` decides whether the admin entry shows; `authControllerProvider.signOut()`. |
-| **Layout** | Kicker `PROFILE`; identity block with initials stamp (`Initials <AB>` in a rotated stamp, semantics "Initials AB · Role CUSTOMER/ KABARIWALA"), full name, role badge (`CUSTOMER` / `KABARIWALA`), status badge (Active / Pending verification / Suspended) and `DELETION PENDING` badge when `deletion_requested_at` is set. **Edit form:** Full name, Phone, Area (`AreaDropdown`), City, `PrimaryButton` "Save changes" (success snackbar "Profile updated."). **PREFERENCES / Appearance:** Theme (`SegmentedControl`: System, Light, Dark). **ALERTS / Notifications:** explanatory line "Preferences are saved on this device; push notifications are not enabled in this version." and three switches: Pickup updates ("Status changes on your pickups"), Pickup reminders ("A reminder on the day of pickup"), Price alerts ("When reference rates change"). **Link tiles:** Activity & notifications (with "N unread" or "Pickup and account updates"), Saved addresses (customers only), Help & FAQ, Support ("Questions, issues or account deletion"), Privacy policy, Terms of use. **Admin:** `AdminEntryButton` only when `isAdmin` is true. **Sign out** with confirm dialog "Sign out? — You will need to sign in again to request or track pickups." |
-| **States** | Loading skeleton; error with Retry; saving; field validation errors; saved snackbar; sign-out in progress; admin tile hidden for non-admins (fails closed while loading). |
-| **Rules & checks** | Role and account status are never editable. Name 2–80, phone valid Pakistani mobile (`PHONE_INVALID`), city required, area optional. Theme changes apply immediately through `MaterialApp.themeMode`. Alert switches are device-local only — the copy says so explicitly. Admin status is verified by the server (`is_admin()`); hiding the tile is convenience, not security. |
-| **Verification** | `test/features/profile/profile_screen_test.dart`, `test/features/settings/settings_test.dart`, `test/features/auth/session_isolation_test.dart`. Screenshots `12-profile-light.png`, `12-profile-dark.png` (customer) and `21-collector-profile-light.png`, `21-collector-profile-dark.png` (collector). |
+| **Data & state** | `currentProfileProvider`; `profileEditControllerProvider` calls `update_my_profile`; `avatarControllerProvider` (with `avatarPickerProvider` and `avatarUrlProvider(path)`) picks or captures, compresses to at most 1024 px, checks the 2 MB limit, uploads to the `avatars` bucket, calls `set_my_avatar` and refreshes the profile; `settingsControllerProvider` persists theme and alert switches locally; `notificationsControllerProvider` supplies the unread count; `adminStatusProvider` decides whether the admin entry shows; `authControllerProvider.signOut()`. |
+| **Layout** | Top block: centred 96 dp `ProfileAvatar` (signed URL or initials `Initials <AB>`, semantics "Initials AB · Role CUSTOMER / KABARIWALA") with camera badge that opens the photo sheet; full name; role chip (semantics "Role CUSTOMER / KABARIWALA"), `StampChip.account` (`ACTIVE` / `PENDING` / `SUSPENDED`) and a `DELETION PENDING` chip when `deletion_requested_at` is set; phone · email caption; a text button "Change photo" (shows "Uploading…" while uploading). Photo sheet: "Take photo" (camera), "Choose from gallery" (`image_picker`), and "Remove photo" when a picture exists (confirm "Remove photo? — Your profile will show your initials instead."). **Personal details card** (`AppCard`): Full name, Phone, City (read-only), Area (`AreaDropdown` / `showAreaPicker`, optional 2–64 characters) and `PrimaryButton` "Save changes" (success snackbar "Profile updated."). **Account status card:** `LedgerRow`s for Status, Role, Member since and Last updated, plus an `InfoNote` with `Admin note: <status_reason>` when present. **PREFERENCES / App & alerts:** Theme (`SegmentedControl`: System, Light, Dark) and the three device-local notification switches with the explanatory line "Preferences are saved on this device; push notifications are not enabled in this version." **MORE / Help & info:** link tiles for Activity & notifications (with unread count), Saved addresses (customers only), Help & FAQ, Contact support, Privacy policy and Terms of use. **Admin:** `AdminEntryButton` only when `isAdmin` is true. **Sign out** as a danger `SecondaryButton` with confirm dialog "Sign out? — You will need to sign in again to request or track pickups." |
+| **States** | Loading skeleton; error with Retry; saving; field validation errors; saved snackbar; avatar uploading spinner and an error `StatusBanner` for photo failures (picker permission, 2 MB limit, upload failure) with snacks "Profile photo updated." / "Profile photo removed."; sign-out in progress; admin tile hidden for non-admins (fails closed while loading). |
+| **Rules & checks** | Role and account status are never editable. Name 2–80, phone valid Pakistani mobile (`PHONE_INVALID`), city required, area optional and when present 2–64 characters (`Validators.area`; empty clears it in `update_my_profile`). The profile picture is optional, single, JPEG/PNG/WebP under 2 MB and only placed under the caller's `<uid>/` folder; `avatar_path` is written only by `set_my_avatar`/`clear_my_avatar`, and with no picture the avatar shows initials. Theme changes apply immediately through `MaterialApp.themeMode`. Alert switches are device-local only — the copy says so explicitly. Admin status is verified by the server (`is_admin()`); hiding the tile is convenience, not security. |
+| **Verification** | `test/features/profile/profile_screen_test.dart`, `test/features/profile/avatar_test.dart`, `test/features/settings/settings_test.dart`, `test/features/auth/session_isolation_test.dart`. Screenshots `12-profile-light.png`, `12-profile-dark.png` (customer) and `21-collector-profile-light.png`, `21-collector-profile-dark.png` (collector) predate the redesign; the redesigned layout is covered by widget tests only (§12.11). |
 
 ---
 
@@ -2361,8 +2454,8 @@ The collector (kabariwala) workspace is the second half of the loop: find open w
 | **Source** | `lib/features/collector/presentation/collector_jobs_screen.dart`, `collector/application/open_jobs_controller.dart`, `widgets/job_card.dart` |
 | **Purpose** | Shows every open pickup in the collector's city as a privacy-safe card (area, date, slot, item count, total weight, estimated value) so the collector can choose work before travelling. |
 | **Entry** | Collector shell tab **Jobs**; "Back to jobs" from a job detail or a lost race; notification taps. |
-| **Data & state** | `openJobsControllerProvider` calls the `list_open_jobs()` RPC (never a table select), returns `OpenJob` rows (id, slip_no, area, city, pickup_date, slot, item_count, total_grams, estimated_total_paisa, created_at). The screen silently refreshes on a 20-second poll timer, on app resume, on reconnect and after a failed accept; pull-to-refresh is also available. Local state: area filter, sort option, and a `_knownIds` set used to flag jobs that arrived since the previous load. |
-| **Layout** | Header with kicker `MARKET`, title **Open pickups** and the `NotificationBell`; subtitle "No names or addresses until you accept."; horizontal area filter chips (`All` plus the areas present in the loaded jobs); Sort menu: Soonest first, Heaviest first, Highest value, Area (A–Z); list of `JobCard`s. Each card shows a `NEW` badge for newly arrived jobs, area and city in mono (`G-11 · Islamabad`), pickup date and slot, "`<n> materials · <weight>`", estimated total, and a "View" affordance. Tapping opens `/collector/jobs/<id>`. |
+| **Data & state** | `openJobsControllerProvider` calls the `list_open_jobs()` RPC (never a table select), returns `OpenJob` rows (id, slip_no, area, city, pickup_date, slot, item_count, total_grams, estimated_total_paisa, created_at). The screen silently refreshes on a 20-second poll timer, on app resume, on reconnect and after a failed accept; pull-to-refresh is also available. Local state: area filter (a single area or all areas, chosen from the searchable 271-area picker), sort option, and a `_knownIds` set used to flag jobs that arrived since the previous load. |
+| **Layout** | `PageHeader` with kicker `OPEN PICKUPS`, title **Jobs near you**, subtitle "No names or addresses until you accept." and the `NotificationBell` as trailing action. A single Area filter chip (tune icon, label "Area", value `All areas` or the chosen area) opens `showAreaPicker(..., allowAll: true)`; a clear action (tooltip "Clear area filter") removes the filter. Sort menu: Soonest first, Heaviest first, Highest value, Area (A–Z); list of `JobCard`s. Each card shows a `NEW` badge for newly arrived jobs, area and city in mono (`G-11 · Islamabad`), pickup date and slot, "`<n> materials · <weight>`", estimated total, and a "View" affordance. Tapping opens `/collector/jobs/<id>`. |
 | **States** | Loading skeletons; error "We could not load open pickups." with Retry; empty "No open pickups right now — Pull to refresh or check again in a few minutes."; `COLLECTOR_NOT_ACTIVE` surfaces as an account-state message; filtered-empty shows a clear-filter action. |
 | **Rules & checks** | The RPC only returns `requested` bookings with no collector, not created by the caller, in the collector's city. No customer name, phone, address, notes or customer id exists in the payload, so the UI cannot leak them. Client sorting is stable and never changes the data set. `NEW` is a client-side arrival hint (ids not present in the previous list), not a server field. Polling and resume refresh keep the queue current without a Realtime subscription on this list; a lost race is caught on accept and on the detail screen. |
 | **Verification** | `test/features/collector/jobs_screen_test.dart`. Screenshots `13-collector-jobs-light.png`, `13-collector-jobs-dark.png`, and TalkBack captures `26-talkback-jobs.png`, `26-talkback-jobs-card.png`, `26-talkback-jobs-focus.png`. |
@@ -2433,11 +2526,12 @@ The shared Profile screen is described in §9.3.11. In collector mode the same `
 
 | Element | Collector-mode behaviour |
 |---|---|
-| Identity card | Role badge `KABARIWALA`, status badge Active / Pending verification / Suspended, collector monogram with semantics "Initials <AB> · Role KABARIWALA" |
-| Edit form | Same fields (Full name, Phone, Area, City) and `update_my_profile` call |
+| Identity card | Same 96 dp `ProfileAvatar` and photo sheet (initials or signed URL), role chip `KABARIWALA`, `StampChip.account` (`ACTIVE` / `PENDING` / `SUSPENDED`), "Change photo" / "Uploading…" caption |
+| Personal details card | Same fields (Full name, Phone, City read-only, Area picker, 2–64 characters) and `update_my_profile` call |
+| Account status card | Same Status / Role / Member since / Last updated rows and `Admin note: …` when the admin gave a reason |
 | **Your record** section | Collector statistics card: completed jobs count, total earnings, and approval status. While loading a skeleton is shown; on failure "Could not load your jobs and earnings total right now." Values come from the collector's own bookings and transactions. |
 | Preferences | Same Appearance selector and alert switches (device-local) |
-| Link tiles | Activity & notifications (with unread count), Help & FAQ, Support, Privacy policy, Terms of use. **Saved addresses is hidden** for collectors. |
+| Link tiles | Activity & notifications (with unread count), Help & FAQ, Contact support, Privacy policy, Terms of use. **Saved addresses is hidden** for collectors. |
 | Admin entry | Shown only if the signed-in collector is also in `admin_users` (unusual, but allowed by the server check). |
 | Sign out | Same confirm dialog; returns to `/welcome` or `/login` through the router gate. |
 
@@ -2521,9 +2615,9 @@ The shared Profile screen is described in §9.3.11. In collector mode the same `
 | **Purpose** | A server-guarded console for allowlisted admins to review kabariwala accounts (approve, reject, suspend, reactivate) with a mandatory reason, a row lock and an append-only audit log. |
 | **Entry** | Profile → `AdminEntryButton` ("Admin review", `Icons.verified_user_outlined`), visible only when `adminStatusProvider` is true; direct `/admin` route allowed only for admins by the router; every RPC re-checks `public.is_admin()` anyway. |
 | **Data & state** | `adminStatusProvider` (RPC `is_admin()`, fails closed to `false` while loading/error); `adminRepositoryProvider` methods `listCollectors(status)`, `reviewCollector(id, action, reason)`, `listAudit(limit)`. Local state: selected tab, in-progress row id, error banner. |
-| **Layout** | App bar "Kabariwala review" with Refresh. If the server says not admin: `EmptyState` "Admins only — This area is for authorised SmartKabari admins." with Back. Otherwise a `SegmentedControl` with four tabs: **Pending**, **Active**, **Suspended**, **Audit log**. Queue tabs list `AdminCollector` cards: full name in Fraunces, status `StampChip`, phone and city (`<phone> · <city>`), email, "Email verified" / "Email not verified", "Joined <date>", "Approved <date>" when present, "Last reason: <status_reason>" when present; action buttons appropriate to the tab — **Approve** and **Reject** on Pending, **Suspend** on Active, **Reactivate** on Suspended. `ADMIN` kicker and a short note that decisions are recorded in the audit log. Audit log tab lists `AdminAuditEntry` rows: "<Action>: <target label>", "<old status> → <new status> · by <admin label>", timestamp in mono ("d MMM y · HH:mm"). |
+| **Layout** | `PageHeader` with kicker `ADMIN`, title **Kabariwala review**, a back button and a refresh `IconButton`. If the server says not admin: `EmptyState` "Admins only — This area is for authorised SmartKabari admins." with Back. Otherwise a dense `SegmentedControl` (semantics label "Review queue") with four tabs: **Pending**, **Active**, **Suspended**, **Audit log**. Queue tabs list `AppCard` rows for each `AdminCollector`: a 40 dp `ProfileAvatar` (initials), full name, `StampChip.account(compact: true)`, phone and city (`<phone> · <city>`), email, "Email verified" / "Email not verified", "Joined <date>", "Approved <date>" when present, "Last reason: <status_reason>" when present; equal-width action buttons appropriate to the tab — **Reject** and **Approve** on Pending, **Suspend** on Active, **Reactivate** (primary, with icon) on Suspended. A short note says decisions are recorded in the audit log. Audit log tab lists `AdminAuditEntry` rows as `AppCard`s: "<Action>: <target label>", "<old status> → <new status> · by <admin label>", timestamp in mono ("d MMM y · HH:mm"). |
 | **Action dialog** | Title "<Action> <collector full name>?"; line "<email>\n<city>"; "Reason (required)" multi-line field; helper "Recorded in the admin audit log."; validation "Enter a reason between 3 and 300 characters."; Cancel and the action button (danger styling for Reject/Suspend). |
-| **States** | Admin check loading (neutral, no console); not admin (fails closed); queue loading skeleton; queue error "Could not load the review queue." with Try again; empty queue "No <tab> accounts — Collector accounts in this state will appear here."; empty audit "No audit entries yet — Every approval, rejection and suspension is recorded here."; row action in progress (row locked, buttons disabled); success snackbar "<Name> <action past tense>. Audit entry recorded."; error snackbar "Could not update this account."; mapped errors `FORBIDDEN`, `INVALID_ACTION`, `INVALID_REASON`, `INVALID_STATE`, `NOT_FOUND`, `VERIFY_FAILED`. |
+| **States** | Admin check loading (neutral, no console); not admin (fails closed); queue loading skeleton; queue error shown in a `StatusBanner` (tone error, message "Could not load the review queue.", action "Try again"); empty queue "No <tab> accounts — Collector accounts in this state will appear here."; empty audit "No audit entries yet — Every approval, rejection and suspension is recorded here."; row action in progress (row locked, buttons disabled); success snackbar "<Name> <action past tense>. Audit entry recorded."; error snackbar "Could not update this account."; mapped errors `FORBIDDEN`, `INVALID_ACTION`, `INVALID_REASON`, `INVALID_STATE`, `NOT_FOUND`, `VERIFY_FAILED`. |
 | **Rules & checks** | Reason trimmed 3–300 characters. Admin cannot act on own account (`FORBIDDEN`). Legal transitions only: `approve` pending → active (sets `approved_at`, `approved_by`); `reject` pending → suspended; `suspend` active → suspended; `reactivate` suspended → active. The target row is locked `for update`; one audit row is written in the same transaction as the status change. An approval or reactivation notifies the collector, and the pending collector's screen flips via the `profiles` Realtime stream. On success the queue and audit providers are invalidated. |
 | **Verification** | `test/features/admin/admin_review_test.dart`; 32/32 live admin authorisation probes (§12.8). No device screenshot yet. |
 
@@ -2536,7 +2630,7 @@ The shared Profile screen is described in §9.3.11. In collector mode the same `
 | **Source** | `lib/features/gallery/presentation/dev_gallery_screen.dart` |
 | **Purpose** | A visual reference sheet for the Kraft Ledger system: palette swatches, type scale, buttons, fields, status stamps, slip and receipt specimens. Used during implementation and design review; not part of the user journey. |
 | **Entry** | Developer-only route; no user-facing link. |
-| **Layout** | Title "Design gallery" with "Use light theme" / "Use dark theme" toggles. Sections: `PALETTE / Kraft Ledger` (paper, paperRaised, ink, inkSoft, rule, moss, ochre, kraft, rust, teal swatches); `TYPE / Type scale` (display, h1, h2, title, body, bodyStrong, label, caption, moneyXl, money); `CONTROLS / Buttons` (Primary action, Loading, Disabled, Secondary action, Danger action); `INPUTS / Fields` (Full name, Phone with error, Weight); `STATUS / Stamps` (six statuses); `LEDGER / Slips and receipt` (a sample `WeighSlipCard` with slip `SK-261206-0001`, address "House 12, Street 4, G-11/3", item newspaper, and a sample receipt `SKR-261206-0001`). |
+| **Layout** | Title "Design gallery" with "Use light theme" / "Use dark theme" toggles. Sections: `BRAND` (`BrandMark` emblem at 56 dp, wordmark at 48 dp and hero at 120 dp); `PALETTE / Kraft Ledger` (paper, paperRaised, ink, inkSoft, rule, forest/moss, ochre, kraft, rust, teal swatches); `TYPE / Type scale`; `CONTROLS / Buttons` (Primary action, Loading, Disabled, Secondary action, Danger action); `INPUTS / Fields`; `SEGMENTS` (a `SegmentedControl` demo); `QUICK ACTIONS` (an `ActionGrid` with four `ActionTile`s); `STATUS / Stamps` (six booking statuses plus `StampChip.account` PENDING/ACTIVE/SUSPENDED); `AVATARS` (`ProfileAvatar` at 32/48/72 dp, with camera badge and uploading states); `BANNERS` (`StatusBanner` in info, success, warning and error tones); `LEDGER / Slips and receipt` (a sample `WeighSlipCard` with slip `SK-261206-0001`, address "House 12, Street 4, G-11/3", item newspaper, and a sample receipt `SKR-261206-0001`). |
 | **Rules & checks** | Excluded from release routing; uses only tokens and shared widgets, so it doubles as a compile-time check that the design system is self-contained. |
 | **Verification** | `test/core/widgets_semantics_test.dart` covers shared widgets; no dedicated gallery test or screenshot. |
 
@@ -2679,7 +2773,7 @@ sequenceDiagram
 
 **User capabilities.** Any signed-in user can browse active materials with their current reference price per kg, search by text, filter by category, sort, open a material detail with accept/not-accept guidance and worked examples, and see how fresh the price list is.
 
-**Pricing model.** `materials` holds the eight active materials. `material_prices` is append-only history: each row has `price_per_kg_paisa` (100 … 100,000,000) and `effective_from`. A price is never updated in place. The view `material_current_prices` (`security_invoker = true`) returns one row per active material with the latest price whose `effective_from <= now()`, exposing both the `0009` spec column names (`material_id`, `price_updated_at`) and legacy ones. Changing a rate is a single operator SQL insert, for example:
+**Pricing model.** `materials` holds the 78 active materials across 10 categories. `material_prices` is append-only history: each row has `price_per_kg_paisa` (100 … 100,000,000) and `effective_from`. A price is never updated in place. The view `material_current_prices` (`security_invoker = true`) returns one row per active material with the latest price whose `effective_from <= now()`, exposing both the `0009` spec column names (`material_id`, `price_updated_at`) and legacy ones. Changing a rate is a single operator SQL insert, for example:
 
 ```sql
 insert into public.material_prices (material_id, price_per_kg_paisa)
@@ -2688,11 +2782,11 @@ select id, 3200 from public.materials where slug = 'newspaper';
 
 The next `create_booking` snapshots the new rate; existing bookings keep their snapshot.
 
-**Client logic.** `CatalogController` loads the view through `CatalogRepository`, holds the list, and derives filtered and sorted views in the controller so the widgets stay simple. Search is case-insensitive over name/slug/category; category chips map to the five categories; sort options are Listed order (`sort_order`), Name A–Z, Price high to low and Recently updated. `relativePriceAge` formats the newest `price_updated_at` as a compact age ("updated 2 h ago") on Catalogue, Home, Material detail and PriceTag contexts.
+**Client logic.** `CatalogController` loads the view through `CatalogRepository`, holds the list, and derives filtered and sorted views in the controller so the widgets stay simple. Search is case-insensitive over name/slug/category; category chips map to the 10 categories and a selected category shows its safety note; sort options are Listed order (`sort_order`), Name A–Z, Price high to low and Recently updated. Home's rate strip uses `curatedPriceStrip` so the six shown materials cover a spread of categories. `relativePriceAge` formats the newest `price_updated_at` as a compact age ("updated 2 h ago") on Catalogue, Home, Material detail and PriceTag contexts.
 
 **Truthfulness rules.** Everywhere the price appears it is labelled "Reference price" or "Reference rates" and paired with the sentence that the final price uses the weight recorded at pickup. The material-detail examples (`1 kg`, `10 kg`) are computed with the same integer rounding function as the server. The seed contains plausible demo values, not live market data, and the report says so.
 
-**Verification:** `catalog_controller_test.dart`, `catalog_screen_test.dart`, `material_detail_test.dart`; screenshots `04-catalog-*.png`, `05-material-detail-*.png`.
+**Verification:** `catalog_controller_test.dart`, `catalog_screen_test.dart`, `category_meta_test.dart`, `material_detail_test.dart`; screenshots `04-catalog-*.png`, `05-material-detail-*.png` (v1.0.0, before the redesign).
 
 ---
 
@@ -2720,13 +2814,13 @@ The next `create_booking` snapshots the new rate; existing bookings keep their s
 
 **Client validation and UX**
 
-- Address 10–160 characters; area chosen from `Areas.all` via `AreaDropdown`; date from today to +14 days via the horizontal date strip (never shifted through UTC); slot from three chips; notes ≤ 300; 1–8 unique items, each 100–500,000 g.
+- Address 10–160 characters; area chosen from the searchable area picker (`showAreaPicker`: 271 areas in six groups, or typed "Other") and validated by `Validators.area` (2–64 characters; empty shows "Choose your area."); date from today to +14 days via the horizontal date strip (never shifted through UTC); slot from three chips; notes ≤ 300; 1–8 unique items, each 100–500,000 g.
 - Saved-address chips fill address and area in one tap (§10.10).
 - The `SummaryBlock` shows the line estimate and total labelled as an estimate.
 - The submit button is disabled with a spinner while pending; a second tap cannot create a second booking.
 - Server errors are mapped to focused guidance: `PRICE_MISSING` shows "Refresh rates and try again" with a refresh action; `INVALID_DATE`/`INVALID_SLOT` focus the picker; `INVALID_QUANTITY` focuses the first invalid weight; `FORBIDDEN` means the caller is not an active customer.
 
-**Server logic (`create_booking`, migration `0009`)**
+**Server logic (`create_booking`, migration `0009`; area widened to 2–64 in `0016`)**
 
 1. `auth.uid()` must belong to an `active` customer, else `FORBIDDEN`.
 2. Validate address, area, city, date (`today .. today + 14`), slot, notes length and the JSON item array: 1–8 objects, unique material ids, integer grams in 100–500,000 (`INVALID_QUANTITY` / `INVALID_DATE` / `INVALID_SLOT`).
@@ -2877,12 +2971,12 @@ If marking read fails, the row still opens the destination (the error is swallow
 
 **User capabilities.** A customer saves up to 10 labelled addresses (for example "Home", "Shop"), edits them, deletes them with a confirmation, and reuses one while requesting a pickup.
 
-**Data and rules.** `saved_addresses` (migration `0013`) stores `customer_id`, `label` (trimmed 1–40, unique per customer), `address_line` (trimmed 10–160), `area` (trimmed 2–40), `city` (default and trimmed "Islamabad"), timestamps. RLS lets a customer select only their own rows. Writes are RPC-only:
+**Data and rules.** `saved_addresses` (migration `0013`) stores `customer_id`, `label` (trimmed 1–40, unique per customer), `address_line` (trimmed 10–160), `area` (trimmed 2–64 characters; widened from 40 in migration `0016`), `city` (default and trimmed "Islamabad"), timestamps. RLS lets a customer select only their own rows. Writes are RPC-only:
 
 - `save_saved_address(label, address_line, area, city, address_id?)` — requires a customer profile (`FORBIDDEN`); validates lengths (`INVALID_QUANTITY`); rejects a duplicate label for another row of the same customer (`DUPLICATE_LABEL`); on insert enforces fewer than 10 existing rows (`ADDRESS_LIMIT`); on update requires the row to belong to the caller (`NOT_FOUND`); returns the row id.
 - `delete_saved_address(address_id)` — deletes only a row owned by the caller (`NOT_FOUND` otherwise). This is the only `delete` statement executed on behalf of a client in the entire schema.
 
-**UI.** `SavedAddressesScreen` lists cards with label, address, "area · city", edit and delete icon buttons with semantic labels, and an "Add address" primary button. The add/edit form is a themed bottom sheet with Label, Address, Area dropdown, read-only City, Save/Update and Cancel. `SavedAddressesController` invalidates its own provider after each write. In Request pickup, saved addresses appear as tappable chips ("Use Home: House 12, …") that fill address and area; the user can still edit the fields afterwards.
+**UI.** `SavedAddressesScreen` lists cards with label, address, "area · city", edit and delete icon buttons with semantic labels, and an "Add address" primary button. The add/edit form is a themed bottom sheet with Label, Address, Area picker (`showAreaPicker`: 271 areas in six groups or typed "Other", 2–64 characters), read-only City, Save/Update and Cancel. `SavedAddressesController` invalidates its own provider after each write. In Request pickup, saved addresses appear as tappable chips ("Use Home: House 12, …") that fill address and area; the user can still edit the fields afterwards.
 
 **Verification:** `test/features/addresses/saved_addresses_test.dart`; live RPC checks for limits, duplicates and foreign-row delete; security audit confirms RLS and no direct write grant.
 
@@ -2977,18 +3071,19 @@ Accessibility is implemented through the shared design system and checked per sc
 |---|---|---|---|---|
 | Sign-up / sign-in / verification / recovery | FR-01, 02, 03, 26, 31–33 | Login, Sign-up, Verify email, Forgot/Reset password, Startup gate | `auth.users`, `handle_new_user`, `profiles` | `auth_controller_test`, `auth_error_mapper_test`, `auth_screens_test`, `login_error_feedback_test`, `recovery_pkce_storage_test` |
 | Account states & approval | FR-04, 27, 28, 34–36 | Pending, Suspended, Admin review | `profiles.account_status` + review columns, `admin_users`, `admin_audit_log`, `is_admin`, `admin_list_collectors`, `admin_review_collector`, `admin_list_audit` | `auth_screens_test`, `routing_test`, `admin_review_test`, 32/32 live probes |
-| Catalogue & pricing | FR-06–08 | Home, Catalogue, Material detail | `materials`, `material_prices`, `material_current_prices` | `catalog_controller_test`, `catalog_screen_test`, `material_detail_test` |
+| Catalogue & pricing | FR-06–08 | Home, Catalogue, Material detail | `materials` (78 across 10 categories from `0015`), `material_prices`, `material_current_prices` | `catalog_controller_test`, `catalog_screen_test`, `category_meta_test`, `material_detail_test` |
 | Estimate | FR-09 | Estimate | local `Pricing`, `EstimateDraftStore` | `estimate_screen_test`, `formatting_test` |
 | Pickup request | FR-10–12 | Request pickup | `create_booking`, `bookings`, `booking_items`, `slip_no_seq` | `request_screen_test`, `request_form_controller_test`, live E2E/RPC smoke |
 | Open jobs & accept | FR-14–16 | Jobs, Job detail | `list_open_jobs`, `get_open_job`, `accept_booking` | `jobs_screen_test`, `job_detail_controller_test`, `job_detail_test`, race test |
 | Active, trip, weigh | FR-17–19 | Active jobs, Weigh | `start_booking`, `submit_weights`, `bookings_notify*` | `active_jobs_test`, `weigh_test`, RPC smoke |
 | Confirm, receipt, earnings | FR-20–23, 13, 24 | Booking detail, Receipt, Pickups, Earnings, Home | `confirm_booking`, `cancel_booking`, `transactions`, `receipt_no_seq`, RLS reads | `booking_action_controller_test`, `booking_detail_screen_test`, `pickups` tests, `earnings_test` |
 | Notifications & realtime | FR-25, 37 | Activity + bell, Pending | `notifications`, `notify_booking_events`, `notify_account_status`, Realtime publications | `activity_test`, DB trigger checks |
-| Saved addresses | FR-38 | Saved addresses, Request pickup | `saved_addresses`, `save_saved_address`, `delete_saved_address` | `saved_addresses_test`, live RPC checks |
+| Saved addresses | FR-38 | Saved addresses, Request pickup | `saved_addresses`, `save_saved_address` (area 2–64 from `0016`), `delete_saved_address` | `saved_addresses_test`, `area_picker_test`, `validators_test`, live RPC checks |
+| Profile & avatars | FR-05, 30 | Profile | `update_my_profile`, `set_my_avatar`, `clear_my_avatar` (`0014`), private `avatars` bucket | `profile_screen_test`, `avatar_test`, `theme_test`, `settings_test` |
 | Support & deletion | FR-39, 40 | Support | `support_requests`, `create_support_request`, `request_account_deletion`, `cancel_account_deletion`, admin support RPCs | `support_test`, live RPC checks, probes |
 | Onboarding & settings | FR-41–43, 45–47 | Welcome, Walkthrough, Profile, Help, Privacy, Terms | `SharedPreferences` only | `onboarding_test`, `settings_test`, `profile_screen_test`, `support_test` |
 | Offline & error mapping | FR-44 | All | `error_mapper`, `ConnectivityBus`, `OfflineBanner` | `error_mapper_test`, `widgets_semantics_test` |
-| Security & privacy | FR-29, NFR security | All | RLS policies, grants, `security_audit.sql` | 9/9 live security audit, 51/51 E2E matrix, probes |
+| Security & privacy | FR-29, NFR security | All | RLS policies, grants, Storage RLS on `avatars`, `security_audit.sql` (10 checks) | 9/9 live security audit at `v1.1.0` (before `0014`–`0016`), 51/51 E2E matrix, probes |
 
 ---
 
@@ -3002,18 +3097,18 @@ This chapter describes how the code is organised and the concrete implementation
 
 | Area | Files | Lines | Notes |
 |---|---|---|---|
-| `lib/` (all Dart) | 126 | ≈ 16,445 | Application source |
-| `lib/core/widgets/widgets.dart` | 1 | 1,600 | 37 shared widget/helper declarations |
-| `lib/features/` | 85 | largest files: Request 682, Profile 640, Admin review 576, Weigh 555, Customer home 508 | 17 feature folders |
-| `lib/core/` (other than widgets) | 22 | ≈ 1,250 | Config, router, theme, formatting, validation, pricing, connectivity, auth storage |
-| `lib/domain/` | 25 | ≈ 780 | Enums, 12 models, 2 inputs, 10 repository interfaces |
-| `lib/data/` | 13 | ≈ 845 | 9 Supabase repositories, mappers, error mapper, 2 local stores |
-| `test/` (36 test files + fakes) | 37 | ≈ 8,443 | 288 passing tests; fakes file is 535 lines |
-| `supabase/migrations/` | 13 SQL files | ≈ 1,510 | `0009` (492 lines) and `0013` (602 lines) are the largest |
+| `lib/` (all Dart) | 128 | ≈ 21,388 | Application source |
+| `lib/core/widgets/widgets.dart` | 1 | 3,074 | ≈ 55 shared widget/helper declarations |
+| `lib/features/` | 65 | largest files: Profile 896, Request 744, Weigh 601, Customer home 598, Admin review 573 | 18 feature folders |
+| `lib/core/` (other than widgets) | 22 | ≈ 1,993 | Config (incl. the 271-area list), router, theme, formatting, validation, pricing, connectivity, auth storage; `offline_banner.dart` is 111 lines |
+| `lib/domain/` | 25 | ≈ 928 | Enums, 12 models, 2 inputs, 10 repository interfaces |
+| `lib/data/` | 13 | ≈ 1,099 | 9 Supabase repositories, mappers, error mapper, 2 local stores |
+| `test/` (43 test files + fakes) | 44 | ≈ 10,730 | 332 passing tests; fakes file is 638 lines |
+| `supabase/migrations/` | 16 SQL files | ≈ 2,327 | `0009` (543 lines) and `0013` (656 lines) are the largest; `0014`–`0016` were added by the redesign |
 | `docs/screenshots/` | 58 PNG | — | v1.0.0 device pass |
 | `.github/workflows/ci.yml` | 1 | 21 | format → analyze → test |
 
-The nine largest feature files show where most UI complexity sits: the request form, the shared profile/settings screen, the admin console, the weigh screen and the customer home.
+The figures describe `main` after the Kraft Ledger 2.0 redesign; at the `v1.1.0` tag `lib/` held 126 files (≈ 16,445 lines), the suite had 36 test files (≈ 8,443 lines) and there were 13 migrations (≈ 1,510 lines). The largest feature files show where most UI complexity sits: the shared profile/settings screen, the request form, the weigh screen, the customer home and the admin console.
 
 ### 11.2 Domain Layer
 
@@ -3136,37 +3231,44 @@ Controllers are tested directly with fakes (`*_controller_test.dart`) and indire
 
 **Status copy (`lib/core/formatting/status_steps.dart`)** — `customerNextStep(status)`, `collectorNextStep(status)` and `bookingStatusLabel` provide one-sentence next-step guidance used on Pickups, Booking detail and Active jobs, keeping wording consistent between screens.
 
-**Validators (`lib/core/validators/validators.dart`)** — phone regex `^(\+92|0)3\d{9}$`, email regex `^[^@\s]+@[^@\s]+\.[^@\s]+$`, `name` (trimmed 2–80), `address` (trimmed 10–160), `notes` (≤ 300), `grams` (100–500,000) and form-field helpers `requiredText`, `email`, `password`. The same limits are enforced again by database constraints/functions.
+**Validators (`lib/core/validators/validators.dart`, 46 lines)** — phone regex `^(\+92|0)3\d{9}$`, email regex `^[^@\s]+@[^@\s]+\.[^@\s]+$`, `name` (trimmed 2–80), `address` (trimmed 10–160), `notes` (≤ 300), `grams` (100–500,000), `area` (2–64 characters, `maxAreaLength = 64`; `areaError` returns "Enter an area name (2–64 characters).") and form-field helpers `requiredText`, `email`, `password`. The same limits are enforced again by database constraints/functions.
+
+**Areas (`lib/core/config/areas.dart`, 324 lines)** — 271 canonical Islamabad areas in six groups (Sectors F & E, Sectors G & H, Sectors I, D & C, Commercial & civic, Housing societies, Rural & suburban) held as `AreaEntry` values (name plus optional search keywords such as `dha1`, `phase1` and `dha phase 1` for the DHA phases). `Areas.groups` and `Areas.all` expose the list, `Areas.groupFor(name)` locates a saved area's group, and `Areas.search(query, {limit: 80})` matches name, keywords and normalised text.
 
 **Pricing (`lib/core/pricing/estimate.dart`, 11 lines)** — `Pricing.lineTotalPaisa(int grams, int pricePerKgPaisa) => (grams * pricePerKgPaisa + 500) ~/ 1000`. Used by Estimate, Material detail examples and tests; SQL uses the identical formula.
 
 ### 11.7 Theme Implementation
 
-`lib/core/theme/` has four files: `app_colors.dart` (183 lines), `app_typography.dart` (64), `app_tokens.dart` (26), `app_theme.dart` (126).
+`lib/core/theme/` has four files: `app_colors.dart` (268 lines), `app_typography.dart` (72), `app_tokens.dart` (46), `app_theme.dart` (276).
 
-- **`KraftColors`** is a `ThemeExtension<KraftColors>` holding the light palette; `KraftColors.dark` holds the dark equivalent with the same field names. Feature widgets resolve colours with `Theme.of(context).extension<KraftColors>() ?? KraftColors.light`, so no feature branches on brightness. `KraftColors.lerp` interpolates for theme animation.
+- **`KraftColors`** is a `ThemeExtension<KraftColors>` holding the light palette anchored to the logo (forest `#0B4A26`, leaf `#128309`, lime `#78CA10`, alongside paper, ink, ochre, kraft, rust and teal); `KraftColors.dark` holds the night equivalent with the same field names (`nightPrimary`, `nightLeaf`, `nightKraft`, tints and the lighter accents). Feature widgets resolve colours with `Theme.of(context).extension<KraftColors>() ?? KraftColors.light`, so no feature branches on brightness. `KraftColors.hardShadow` is a single `BoxShadow(Offset(2, 2), blur 0, forestDeep)` in light and empty in dark; `KraftColors.isDark` is derived from the paper luminance (`< 0.2`). `KraftColors.lerp` interpolates for theme animation.
 - **`AppTokens`** holds spacing (4/8/12/16/24/32/48), radii (`radiusXs` 2, `radiusSm` 4, `radiusMd` 8, `radiusLg` 12), durations (`durationFast` 120 ms, `durationBase` 180 ms, `durationSlow` 240 ms) and the hard button shadow offset.
 - **`AppTypography`** defines ten `TextStyle`s (display, h1, h2, title, body, bodyStrong, label, caption, moneyXl, money) with `FontFeature.tabularFigures()` on money, weights and labels so digits do not jitter.
-- **`AppTheme.light` / `AppTheme.dark`** build `ThemeData` from `ColorScheme` values mapped from the tokens: `scaffoldBackgroundColor` paper/night, card/sheet/input fills, `appBarTheme` flat with no elevation, `inputDecorationTheme` with labelled borders and error colour rust/rustLight, `elevatedButtonTheme`/`outlinedButtonTheme`/`textButtonTheme` minimum size 48 and 4 px radius, `snackBarTheme` themed ink-on-paper, `bottomSheetTheme` top radius 12 and scrim, `dividerTheme` hairline rule, `progressIndicatorTheme` moss, and `KraftColors` registered as the extension. `themeModeFor(AppThemePreference)` maps the stored preference to `ThemeMode`.
+- **`AppTheme.light` / `AppTheme.dark`** build `ThemeData` from `ColorScheme` values mapped from the tokens: `scaffoldBackgroundColor` paper/night, card/sheet/input fills (`paperRaised` / `nightRaised`), `appBarTheme` flat with no elevation, `inputDecorationTheme` with labelled borders and error colour rust/rustLight, `elevatedButtonTheme`/`outlinedButtonTheme`/`textButtonTheme` minimum size 48 and 4 px radius, `snackBarTheme` themed ink-on-paper, `bottomSheetTheme` top radius 12 and scrim, `dividerTheme` hairline rule, `progressIndicatorTheme` forest/nightPrimary, and `KraftColors` registered as the extension. Selected controls (segmented items, filter pills) use the forest/moss fill with `onForest` text. `themeModeFor(AppThemePreference)` maps the stored preference to `ThemeMode`. `test/core/theme_test.dart` asserts the palette values and the main contrast pairs in both themes.
 
 ### 11.8 Shared Widgets Implementation
 
-`lib/core/widgets/widgets.dart` (1,600 lines, 37 declarations) plus `offline_banner.dart` (102 lines). Notable implementation details:
+`lib/core/widgets/widgets.dart` (3,074 lines, ≈ 55 declarations) plus `offline_banner.dart` (111 lines). Notable implementation details:
 
 - **`PaperScaffold`** paints the paper background and a `CustomPainter` grain of low-opacity ink dots (opacity reduced in dark mode, and skipped in golden-free test contexts as configured). It composes `Scaffold` with optional `appBar`, `bottomNavigationBar`, floating action and maximum-width padding for tablets.
-- **`PrimaryButton`** is a `StatefulWidget` that renders a 1 px ink border, moss fill, a `Transform.translate` of 2 px on press and a hard `BoxShadow(offset: Offset(2,2), blurRadius: 0)` that collapses while pressed, animated with `motionDuration(context, AppTokens.durationFast)`. While `loading` it shows an inline spinner, sets `onPressed: null` and keeps its size, which is the double-submit guard used by every form. Minimum height 48.
-- **`StampChip`** rotates the chip by −2° with `Transform.rotate`, uses mono uppercase text, an icon and a colour per status (moss for completed, ochre for requested, teal for weighed, rust for cancelled, ink soft for in progress/accepted) and wraps everything in `Semantics` with the status label so screen readers read status as text.
+- **`PrimaryButton`** is a `StatefulWidget` that renders a 1 px ink border, forest/moss fill with `onForest` text, a `Transform.translate` of 2 px on press and `KraftColors.hardShadow` (the hard 2 px forest-deep shadow in light mode, absent in dark) that collapses while pressed, animated with `motionDuration(context, AppTokens.durationFast)`. While `loading` it shows an inline spinner, sets `onPressed: null` and keeps its size, which is the double-submit guard used by every form. Minimum height 48.
+- **`StampChip`** rotates the chip by −2° with `Transform.rotate`, uses mono uppercase text, an icon and a colour per status (moss for completed, ochre for requested, teal for weighed, rust for cancelled, ink soft for in progress/accepted) and wraps everything in `Semantics` with the status label so screen readers read status as text. `StampChip.account` renders the profile account statuses as PENDING / ACTIVE / SUSPENDED and accepts a `compact` flag.
 - **`WeighSlipCard` / `PerforatedDivider`** draw a dotted perforation line and a double rule above totals with a `CustomPainter`, giving the paper-slip look without image assets.
 - **`BookingTimeline`** maps the six statuses to steps (requested → accepted → in progress → weighed → completed; cancelled shown as terminal) and marks the current step with icon + text, not only colour.
 - **`KgField`** is a controlled text field that keeps an internal controller in sync with an integer gram value, supports kg/g unit toggle (`showUnitToggle`), preset chips (`presetsGrams`), min/max validation, a mono suffix and error text below. The weigh screen passes `minGrams: 0, maxGrams: 500000, presetsGrams: [0, 500, 1000, 5000, 10000]`.
 - **`SlotPicker`** renders a horizontal date list of 15 days (today … +14) and three slot chips with labels from `PickupSlot.label`; height scales with text scaling.
-- **`SegmentedControl<T>`** is a generic two-or-more choice control used for Pickups Active/Completed, earnings period and admin tabs, with selected state exposed via semantics.
+- **`SegmentedControl<T>`** is a generic two-or-more choice control used for Pickups Active/Completed, earnings period, admin tabs and the profile Appearance switch; it supports a dense variant and a `semanticLabel`, draws the selected segment with the forest/moss fill and `onForest` text, and exposes the selected state via semantics.
+- **`PageHeader`, `AppCard`, `SectionHeader`** frame screen titles, card groups and section headings; **`ActionGrid` / `ActionTile`** render equal-width quick-action tiles (Home uses a 2×3 grid); **`FilterChipRow`** scrolls filter chips horizontally.
+- **`AreaDropdown` / `showAreaPicker` / `AreaPickerSheet`** provide the searchable area picker: group chips over the six area groups, 271 areas, and a typed "Other" entry validated to 2–64 characters. `showAreaPicker(context, initial: …, allowAll: true)` backs the collector Jobs filter and returns a name, `''` for All, or `null` when dismissed.
+- **`ProfileAvatar`** shows a circular avatar from a signed URL (`Image.network`) with an initials fallback, an optional moss camera badge, an uploading spinner overlay and a semantics label.
+- **`StatusBanner`** (tones info, success, warning, error) supports an optional title, icon and action label/callback; **`LedgerRow`** and **`MoneyText`** render label/value ledger lines and tabular money.
+- **`BrandMark`** draws the bundled logo emblem, hero or wordmark from `assets/brand/` and carries the static tagline "Turn your waste into value".
 - **`EmptyState` / `ErrorState` / `SkeletonBox`** implement the loading/empty/error vocabulary. Skeletons are static blocks (no looping shimmer). `ErrorState` shows Retry only if `failure.isRetryable`, uses `Semantics(liveRegion: true)` and never prints raw exception text.
 - **`showLedgerSheet`, `showAppSnack`, `showConfirmDialog`** centralise bottom sheets, snackbars and confirm dialogs so feature code never constructs raw Material dialogs.
 - **`OfflineBanner`** listens to `ConnectivityBus.offline`, marks itself `liveRegion: true`, shows a Retry action that calls `ping()`, and while offline schedules an 8-second periodic health ping with a "retrying" state; the Retry button enforces a 48 dp minimum.
 - **`motionDuration(context, base)`** returns `Duration.zero` when `MediaQuery.disableAnimationsOf(context)` is true; every shared animated interaction calls it.
 
-Feature widgets (`MaterialRow`, `CategoryChips`, `EstimateLineTile`, `MaterialPickerSheet`, `SummaryBlock`, `PickupCard`, `ItemLedger`, `JobCard`, `NextActionChip`, `WeightLine`, `NotificationBell`, `AdminEntryButton`, auth widgets) compose these shared pieces and carry feature-specific semantics labels.
+Feature widgets (`MaterialRow`, `CategoryChips`, `EstimateLineTile`, `MaterialPickerSheet`, `SummaryBlock`, `PickupCard`, `ItemLedger`, `JobCard`, `NextActionChip`, `WeightLine`, `NotificationBell`, `AdminEntryButton`, auth widgets) compose these shared pieces and carry feature-specific semantics labels. Shared catalogue metadata lives in `lib/features/catalog/presentation/widgets/category_meta.dart` (category options, labels, icons, safety notes and `curatedPriceStrip`) and is re-exported by `CategoryChips` and `MaterialRow`; profile-picture picking, size checking and upload state live in `lib/features/profile/application/avatar_controller.dart`.
 
 ### 11.9 Auth Deep-Link and Recovery Implementation
 
@@ -3202,18 +3304,20 @@ The Supabase session itself is persisted by `supabase_flutter` in its own storag
 |---|---|
 | Android application id | `com.smartkabari.mobile`, label `SmartKabari` |
 | SDK levels | `minSdk 24`, `compileSdk 36`, `targetSdk 36` |
-| Permissions | `android.permission.INTERNET` in the main manifest |
+| Permissions | `android.permission.INTERNET` in the main manifest; the optional profile picture is chosen through `image_picker`'s system photo picker or camera intent, which requests no additional manifest permission |
 | Activity | `MainActivity` singleTop, `configChanges` for orientation/keyboard/screen size/density/uiMode to avoid recreation, `windowSoftInputMode="adjustResize"` |
 | Deep link | Intent filter for `smartkabari://auth-callback` |
-| Launcher icon | Adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`) with foreground PNGs in five densities, legacy PNGs in five densities, background `#1F4D36` from `values/colors.xml` |
+| Launcher icon | Logo-derived adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml`) with foreground PNGs in five densities, legacy PNGs in five densities, background `#033A1A` (forest deep) from `values/colors.xml`; all generated by `tools/generate_brand_assets.py` |
+| Splash | Android 12+ splash themes (`values-v31/styles.xml`, `values-night-v31/styles.xml`) use `windowSplashScreenBackground` paper `#F5F1E7` (light) / night `#0E130F` (dark) with the logo icon; older Android uses `drawable*/launch_background.xml` with `ic_splash_logo` in five densities |
 | External intents | `url_launcher` through `ContactLauncher` (`lib/core/platform/contact_launcher.dart`, 44 lines): `tel:` for Call, `https://wa.me/<number>?text=...` for WhatsApp; failures show a snackbar |
 | Clipboard | Flutter `Clipboard` for slip number, receipt number and receipt text |
-| Fonts and assets | Bundled under `assets/fonts/` and `assets/licenses/`; no runtime downloading |
+| Profile photos | `image_picker` 1.1.2 picks or captures one image (max 1024 px, quality 82, metadata off); the bytes are checked against 2 MB and uploaded to the private `avatars` bucket through `supabase_flutter` Storage; `set_my_avatar` stores the object key |
+| Fonts and assets | Bundled under `assets/fonts/`, `assets/licenses/` and `assets/brand/` (logo emblem, full logo, 1024 px export); no runtime downloading |
 | Signing | `android/app/build.gradle.kts` loads `android/key.properties` when present (git-ignored) and signs release builds; otherwise release falls back to debug signing with a warning. `android/key.properties.example` documents the keys |
 | Orientation | Portrait is the primary target; layouts use scroll views and flexible widths and remain usable in landscape |
 | Build entry | `--dart-define-from-file=config/dev.json` supplies `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; optional `AUTH_EMAIL_OTP=true` |
 
-No other plugins are bundled: no maps, camera, file picker, analytics, crash reporting, push or payment SDK.
+No other plugins are bundled: no maps, file picker, analytics, crash reporting, push or payment SDK. `image_picker` is bundled solely for the optional profile picture; the camera intent is handled by the device's camera app and SmartKabari requests no camera permission.
 
 ### 11.12 Error Handling Implementation
 
@@ -3251,6 +3355,11 @@ The project's history shows a fix-forward approach: merged migrations were never
 | Hidden tooling leaking into release | `/dev/gallery` registered only in debug; placeholder screen unreferenced; secret scan and git-ignore checks before release | Part A / `07b7925` |
 | Default Flutter launcher icon | Custom moss/paper "SK" adaptive icon generated and committed for all densities | `07b7925` |
 | Debug-signed release builds | `key.properties` + keystore signing configuration, documented example file, git-ignored secrets, signed `v1.1.0` APK | `07b7925` |
+| Profile pictures needed a safe storage model without exposing an unused bucket | Added migration `0014`: private `avatars` bucket (2 MB, jpeg/png/webp), owner-folder `storage.objects` policies, `avatar_path`/`avatar_updated_at`, and `set_my_avatar`/`clear_my_avatar` with prefix checks; client uploads then calls the RPC and rolls back the object on failure; display uses one-hour signed URLs | `0014_profile_avatars.sql`, `avatar_controller.dart` |
+| The fixed 10-area dropdown and the 40-character area limit could not store real Islamabad addresses | Widened area to 2–64 in `profiles`, `bookings` and `saved_addresses` and recreated the three affected RPCs; replaced the dropdown with a searchable 271-area picker in six groups plus a typed "Other" entry | `0016_area_length.sql`, `areas.dart` |
+| The catalogue had only eight materials in five categories | Migration `0015` widened `materials.category` to 10 categories and added 70 materials with reviewed seed prices, inserting a default price only when none exists | `0015_catalogue_expansion.sql`, `supabase/seed.sql` |
+| DHA phases and sectors needed several search aliases (for example `dha1`, `phase1` and `dha phase 1`) that a plain area name cannot provide | Area data is stored as `AreaEntry` values with explicit `keywords` lists, matched by `Areas.search` alongside the name and normalised text | `lib/core/config/areas.dart` |
+| The default release branding was not anchored to the product logo | Added `assets/brand/` exports, a logo-anchored forest/leaf/lime palette, logo-derived adaptive and legacy launcher icons, and Android 12+ splash themes, all regenerable from `tools/generate_brand_assets.py` | `tools/generate_brand_assets.py`, `android/app/src/main/res/**` |
 
 ---
 
@@ -3266,7 +3375,7 @@ SmartKabari uses a layered verification approach suited to a serverless architec
 | State | Controller tests with hand-written fake repositories (sign-in, accept race, weight submit, earnings grouping, notifications, admin review, support) | State machines, invalidation and failure paths |
 | UI | Widget tests pumping real screens inside `ProviderScope` with fake repositories, at normal and large text scales, asserting labels, semantic labels and navigation | Screens render every state, copy matches rules, accessibility labels exist |
 | Static quality | `dart format --set-exit-if-changed`, `flutter analyze` (zero issues), CI workflow | Consistency and absence of type/lint defects |
-| Database security | `security_audit.sql` 9 checks | RLS enabled, grants minimal, functions hardened |
+| Database security | `security_audit.sql` 10 checks (live run 9/9 before the tenth was added) | RLS enabled, grants minimal, functions hardened, avatar bucket private |
 | Live API | RPC smoke suite (31 checks) and end-to-end matrix (51 checks) against the hosted project | Server functions, RLS isolation, business errors and the full loop work on real infrastructure |
 | Concurrency | Parallel accept race against the live function | Exactly one winner |
 | Authorisation | Admin probes (32 checks) with non-admin and admin sessions | Admin RPCs fail closed and only legal transitions succeed |
@@ -3275,68 +3384,79 @@ SmartKabari uses a layered verification approach suited to a serverless architec
 
 There is no on-device automated E2E suite in the repository (no `integration_test` package) and no screenshot/golden tests; device verification was manual and visual evidence is stored as PNGs. This is stated as a gap with a manual checklist in §12.11.
 
+**Live-evidence caveat.** The live layers in the table (security audit, RPC smoke, end-to-end matrix, concurrency race and admin probes) were executed against the hosted project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded 78-material seed are committed in the repository but **not yet applied** to the live project; the avatar RPCs and bucket policies, the widened area limits and the expanded catalogue have therefore been verified by the automated suite and static review only, not live.
+
 ### 12.2 Automated Test Inventory
 
-`flutter analyze` reports no issues and `dart format --output=none --set-exit-if-changed lib test` exits clean. The test suite consists of **36 test files** (7 under `test/core/`, 29 under `test/features/` across 16 feature folders) plus the shared fakes file. Per-file declared cases from the source:
+`flutter analyze` reports no issues and `dart format --output=none --set-exit-if-changed lib test` exits clean. The suite consists of **43 test files** plus the shared fakes file: 10 under `test/core/`, 32 under `test/features/` across 15 feature folders, and `test/brand_assets_test.dart` at the root. Per-file declared cases from the source:
 
 | Folder | File | Declared cases | Lines |
 |---|---|---:|---:|
-| addresses | `saved_addresses_test.dart` | 12 | 281 |
-| admin | `admin_review_test.dart` | 4 | 209 |
-| auth | `auth_controller_test.dart` | 12 | 193 |
-| auth | `auth_error_mapper_test.dart` | 4 | 76 |
-| auth | `auth_screens_test.dart` | 13 | 419 |
-| auth | `login_error_feedback_test.dart` | 2 | 98 |
-| auth | `session_isolation_test.dart` | 1 | 104 |
-| booking | `booking_action_controller_test.dart` | 6 | 126 |
-| booking | `booking_detail_screen_test.dart` | 11 | 283 |
-| catalog | `catalog_controller_test.dart` | 3 | 66 |
-| catalog | `catalog_screen_test.dart` | 6 | 217 |
-| catalog | `material_detail_test.dart` | 9 | 262 |
-| collector | `active_jobs_test.dart` | 7 | 173 |
-| collector | `earnings_test.dart` | 10 | 284 |
-| collector | `job_detail_controller_test.dart` | 2 | 74 |
-| collector | `job_detail_test.dart` | 9 | 228 |
-| collector | `jobs_screen_test.dart` | 9 | 287 |
-| collector | `weigh_test.dart` | 15 | 451 |
-| core | `app_router_test.dart` | 11 | 292 |
-| core | `error_mapper_test.dart` | 3 | 90 |
-| core | `formatting_test.dart` | 9 | 100 |
-| core | `recovery_pkce_storage_test.dart` | 3 | 46 |
-| core | `routing_test.dart` | 17 | 366 |
-| core | `validators_test.dart` | 7 | 51 |
-| core | `widgets_semantics_test.dart` | 3 | 50 |
-| estimate | `estimate_screen_test.dart` | 4 | 166 |
-| home | `home_screen_test.dart` | 6 | 179 |
-| notifications | `activity_test.dart` | 12 | 319 |
-| onboarding | `onboarding_test.dart` | 9 | 226 |
-| pickups | `pickups_screen_test.dart` | 11 | 393 |
-| pickups | `receipt_screen_test.dart` | 9 | 279 |
-| profile | `profile_screen_test.dart` | 10 | 450 |
-| request | `request_form_controller_test.dart` | 3 | 115 |
-| request | `request_screen_test.dart` | 5 | 219 |
-| settings | `settings_test.dart` | 18 | 404 |
-| support | `support_test.dart` | 11 | 332 |
+| (root) | `brand_assets_test.dart` | 4 | 81 |
+| core | `app_router_test.dart` | 11 | 337 |
+| core | `area_picker_test.dart` | 4 | 216 |
+| core | `areas_test.dart` | 10 | 96 |
+| core | `error_mapper_test.dart` | 3 | 96 |
+| core | `formatting_test.dart` | 9 | 109 |
+| core | `recovery_pkce_storage_test.dart` | 3 | 61 |
+| core | `routing_test.dart` | 17 | 386 |
+| core | `theme_test.dart` | 5 | 97 |
+| core | `validators_test.dart` | 8 | 78 |
+| core | `widgets_semantics_test.dart` | 3 | 58 |
+| addresses | `saved_addresses_test.dart` | 12 | 337 |
+| admin | `admin_review_test.dart` | 4 | 227 |
+| auth | `auth_controller_test.dart` | 12 | 231 |
+| auth | `auth_error_mapper_test.dart` | 4 | 83 |
+| auth | `auth_screens_test.dart` | 13 | 471 |
+| auth | `login_error_feedback_test.dart` | 2 | 109 |
+| auth | `session_isolation_test.dart` | 1 | 116 |
+| booking | `booking_action_controller_test.dart` | 6 | 145 |
+| booking | `booking_detail_screen_test.dart` | 11 | 324 |
+| catalog | `catalog_controller_test.dart` | 3 | 78 |
+| catalog | `catalog_screen_test.dart` | 7 | 312 |
+| catalog | `category_meta_test.dart` | 5 | 114 |
+| catalog | `material_detail_test.dart` | 9 | 295 |
+| collector | `active_jobs_test.dart` | 7 | 194 |
+| collector | `earnings_test.dart` | 10 | 325 |
+| collector | `job_detail_controller_test.dart` | 2 | 85 |
+| collector | `job_detail_test.dart` | 9 | 264 |
+| collector | `jobs_screen_test.dart` | 9 | 338 |
+| collector | `weigh_test.dart` | 15 | 508 |
+| estimate | `estimate_screen_test.dart` | 4 | 188 |
+| home | `home_screen_test.dart` | 6 | 202 |
+| notifications | `activity_test.dart` | 12 | 364 |
+| onboarding | `onboarding_test.dart` | 9 | 258 |
+| pickups | `pickups_screen_test.dart` | 11 | 438 |
+| pickups | `receipt_screen_test.dart` | 9 | 313 |
+| profile | `avatar_test.dart` | 10 | 310 |
+| profile | `profile_screen_test.dart` | 10 | 493 |
+| request | `request_form_controller_test.dart` | 3 | 132 |
+| request | `request_screen_test.dart` | 5 | 267 |
+| settings | `settings_test.dart` | 18 | 470 |
+| support | `help_legal_test.dart` | 4 | 113 |
+| support | `support_test.dart` | 11 | 373 |
 
-**Reported result: 288 tests pass across 36 test files** (`flutter test`, as recorded in the README and the project's verification records). Test code plus fakes totals approximately **8,443 lines**.
+**Reported result: 332 tests pass across 43 test files** (`flutter test` on `main` after the redesign, `+332: All tests passed!`). Test code plus fakes totals approximately **10,730 lines**. At the `v1.1.0` tag the suite was 288 tests across 36 files (≈ 8,443 lines).
 
 **What the suites cover, by theme**
 
-- **Core (`test/core/`, 7 files):** the route redirect matrix across all account states, recovery and admin cases (`routing_test`, `app_router_test`); money/weight/date formatting and pricing rounding (`formatting_test`); validators (`validators_test`); error code mapping (`error_mapper_test`); PKCE recovery-suffix detection (`recovery_pkce_storage_test`); shared widget semantics for buttons, stamps, fields and error states including 48 dp and live regions (`widgets_semantics_test`).
+- **Brand (1 file at the root):** `brand_assets_test.dart` checks the presence, decodability and expected square/portrait shapes of the `assets/brand/` exports, the Android launcher/splash resources and the `BrandMark`/tagline contract.
+- **Core (`test/core/`, 10 files):** the route redirect matrix across all account states, recovery and admin cases (`routing_test`, `app_router_test`); money/weight/date formatting and pricing rounding (`formatting_test`); validators including area length (`validators_test`); error code mapping (`error_mapper_test`); PKCE recovery-suffix detection (`recovery_pkce_storage_test`); the 271-area data, group lookup and search (`areas_test`); the area picker sheet, group chips, manual Other validation and `allowAll` mode (`area_picker_test`); palette/contrast pairs and `hardShadow`/`isDark` in both themes (`theme_test`); shared widget semantics for buttons, stamps, fields and error states including 48 dp and live regions (`widgets_semantics_test`).
 - **Auth (5 files):** controller session/status flows, auth error text for both link and OTP modes, screens at 200% text with validation and recovery states, login rate-limit/network feedback, cross-user session isolation of admin status and streams.
-- **Catalogue/estimate/request/home (7 files):** controller filtering/sorting, empty/error/loading states, material detail not-found and examples, estimate draft behaviour and cap, request form validation and server error mapping, home active/receipt/rate sections.
-- **Pickups/booking/receipt/profile (5 files):** ledger segments and slip search, booking detail states and confirm/cancel dialogs, receipt states and copy/Book again actions, profile validation, theme switching, alert switches, role-conditional tiles and admin entry visibility.
+- **Catalogue/estimate/request/home (8 files):** controller filtering/sorting, empty/error/loading states, catalogue grouping and safety banner, category metadata/options/safety notes and `curatedPriceStrip` (`category_meta_test`), material detail not-found and examples, estimate draft behaviour and cap, request form validation (including area) and server error mapping, home summary/dual actions/rate sections.
+- **Pickups/booking/receipt/profile (6 files):** ledger segments and slip search, booking detail states and confirm/cancel dialogs, receipt states and copy/Book again actions, profile validation, photo sheet, theme switching, alert switches, role-conditional tiles and admin entry visibility; `avatar_test.dart` covers the avatar controller (picker cancel, permission denial, size limit, upload/remove successes and failures) and the profile avatar/photo-sheet UI.
 - **Collector (6 files):** jobs list filter/sort/empty/error, job detail accept dialog, taken state and controller behaviour, active jobs next-step chips, weigh steps (start trip, prefilled weights, exact-set guard, server total display, completed summary, 200% scale), earnings totals and grouping.
-- **Notifications/onboarding/settings/addresses/admin/support (6 files):** activity grouping/mark-read/navigation per role, welcome and walkthrough gating, all 18 settings cases, saved-address CRUD states, admin queue tabs/actions/reason validation/non-admin fallback, support form/history/deletion request and cancel.
+- **Notifications/onboarding/settings/addresses/admin/support (7 files):** activity grouping/mark-read/navigation per role, welcome/walkthrough gating and the branded Welcome screen, all 18 settings cases, saved-address CRUD states and area validation, admin queue tabs/actions/reason validation/non-admin fallback, Help & FAQ and legal screens (`help_legal_test`), support form/history/deletion request and cancel.
 
 ### 12.3 Test Doubles (Fakes)
 
-`test/fakes/fake_repositories.dart` (535 lines) contains hand-written in-memory implementations of the repository interfaces (`FakeAuthRepository`, `FakeProfileRepository`, `FakeCatalogRepository`, `FakeCustomerBookingRepository`, `FakeCollectorRepository`, `FakeAdminRepository`, `FakeNotificationRepository`, `FakeSavedAddressRepository`, `FakeSupportRepository`, `FakeSettingsRepository`, and an in-memory `EstimateDraftStore`). They:
+`test/fakes/fake_repositories.dart` (638 lines) contains hand-written in-memory implementations of the repository interfaces (`FakeAuthRepository`, `FakeProfileRepository`, `FakeCatalogRepository`, `FakeCustomerBookingRepository`, `FakeCollectorRepository`, `FakeAdminRepository`, `FakeNotificationRepository`, `FakeSavedAddressRepository`, `FakeSupportRepository`, `FakeSettingsRepository`, and an in-memory `EstimateDraftStore`). They:
 
 - hold mutable lists/maps of domain models so tests can seed materials, bookings in any state, jobs, transactions, notifications and tickets directly;
 - record calls (for example submitted weights maps, accept attempts, reasons passed to admin review) for assertions;
 - allow injecting `AppFailure` errors per method to exercise mapped error states and non-retryable error UI;
-- simulate list changes between loads to test refresh/invalidation, and optionally emit on watch streams for Realtime-flip tests.
+- simulate list changes between loads to test refresh/invalidation, and optionally emit on watch streams for Realtime-flip tests;
+- let `FakeProfileRepository` return an avatar signed URL, accept or fail avatar upload/remove (updating the stored profile and recording `uploadAvatar` / `removeAvatar` calls) so avatar tests assert the real controller behaviour.
 
 Because they implement the same interfaces the real repositories implement, a controller cannot tell the difference, which keeps tests honest about layering.
 
@@ -3349,7 +3469,7 @@ Because they implement the same interfaces the real repositories implement, a co
 
 ### 12.5 Database Security Audit
 
-`supabase/tests/security_audit.sql` is a single SQL script run in the Supabase SQL editor after migrations. It returns check rows that must all pass. The live run on 21 December 2026 passed **9/9**:
+`supabase/tests/security_audit.sql` (105 lines) is a single SQL script run in the Supabase SQL editor after migrations. It returns check rows that must all pass. The script now has **10 checks** (updated for `0014`–`0016`); the live run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed, because `0014`–`0016` have not yet been applied:
 
 | # | Check | Expected |
 |---|---|---|
@@ -3358,10 +3478,11 @@ Because they implement the same interfaces the real repositories implement, a co
 | 3 | Function grants | No `anon` execute privilege on `public` functions |
 | 4 | Policy coverage | No RLS-enabled table lacks at least one policy |
 | 5 | View safety | `material_current_prices` has `security_invoker = true` |
-| 6 | Seed | 8 active materials and 8 with a current price |
+| 6 | Seed | 78 active materials and 78 with a current price (updated in `0015`; the live `v1.1.0` run checked 8) |
 | 7 | Price range | Every `material_prices` row is between 100 and 100,000,000 paisa |
-| 8 | Hardened functions | Every Phase 1–5 RPC is `SECURITY DEFINER`, has a fixed `search_path` and no `anon` execute grant |
+| 8 | Hardened functions | Every Phase 1–5 RPC plus `set_my_avatar` and `clear_my_avatar` is `SECURITY DEFINER`, has a fixed `search_path` and no `anon` execute grant |
 | 9 | New tables | `saved_addresses`, `notifications` and `support_requests` have RLS enabled |
+| 10 | Avatar bucket | Private `avatars` bucket exists (`public = false`, 2 MB limit, jpeg/png/webp) and its four `storage.objects` policies are present |
 
 A related check performed during verification was a search of `lib/` for raw `.insert(`, `.update(`, `.delete(`, `Supabase.instance` outside the data/composition files and hardcoded secrets; it found none.
 
@@ -3374,7 +3495,7 @@ Two scripted HTTP/SQL verification passes drove the live Supabase project (proje
 | RPC smoke | **31/31 pass** | Every RPC's happy path and principal error paths: `create_booking` (valid, invalid date/slot/quantity, missing price), `list_open_jobs`/`get_open_job` (active vs pending collector, own-booking exclusion, PII absence), `accept_booking` (success, replay `BOOKING_ALREADY_TAKEN`, pending `COLLECTOR_NOT_ACTIVE`), `start_booking`, `submit_weights` (server total, exact-set violations, range violations, replay), `confirm_booking` (success, replay, non-customer), `cancel_booking`, `update_my_profile`, admin RPCs, saved addresses, notifications, support and deletion |
 | End-to-end matrix | **51/51 pass** | Full two-user journeys and isolation: sign-in as each demo user, cross-user read attempts returning empty/denied (customer B cannot read customer A's bookings, items, transactions, notifications or addresses), price snapshot unchanged after a rate insert, triggers producing the expected notification rows, Realtime publication probe, support/delete request lifecycle, admin decisions reflected in profile status |
 
-These passes are recorded in the project's verification records and summarised in the README. They are reproducible manually against the live project with the demo accounts; the test requests create real rows, which is why verification runs use dedicated probe bookings and clean them up afterwards.
+These passes were run on 21 December 2026 against the live project at `v1.1.0` (migrations through `0013`, eight-material seed); the avatar, widened-area and expanded-catalogue paths added in `0014`–`0016` are not yet covered by them. The results are recorded in the project's verification records and summarised in the README. They are reproducible manually against the live project with the demo accounts; the test requests create real rows, which is why verification runs use dedicated probe bookings and clean them up afterwards.
 
 ### 12.7 Concurrency Test
 
@@ -3412,7 +3533,7 @@ The `v1.0.0` release APK was installed on an **Android API 34 emulator** and dri
 | Screen reader | TalkBack focus captures on Home, Booking detail, Jobs and Weigh (`25-talkback-*`, `26-talkback-*`, `27-talkback-*`) |
 | Cleanup | Probe bookings were cancelled/left in documented state; the seeded demo accounts remain usable for demos |
 
-Screens captured from `v1.0.0` predate the Phase 0–6 additions. New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review) and the new Profile sections have automated tests and static review but **no device screenshots yet**.
+Screens captured from `v1.0.0` predate the Phase 0–6 additions. New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review) and the new Profile sections have automated tests and static review but **no device screenshots yet**. The post-`v1.1.0` Kraft Ledger 2.0 redesign (logo-anchored palette and widgets, 271-area picker, 78-material catalogue, profile pictures, launcher icon and splash) has likewise not been captured or walked through on a device; it is covered by the automated suite only.
 
 ### 12.10 v1.1.0 Release Build Verification
 
@@ -3439,12 +3560,13 @@ The earlier `v1.0.0` APK was 55,777,067 bytes with SHA-256 `CDD87777ECE4247A4180
 
 **Known gaps**
 
-1. No device-level pass of the `v1.1.0` APK yet (layout, deep links, keyboard, TalkBack on new screens).
-2. No screenshots for v1.1.0 screens; Appendix E documents the v1.0.0 captures only.
+1. No device-level pass of the `v1.1.0` APK or of the post-`v1.1.0` Kraft Ledger 2.0 redesign yet (layout, deep links, keyboard, TalkBack on new screens, picker usability, avatar upload).
+2. No screenshots for v1.1.0 or redesigned screens; Appendix E documents the v1.0.0 captures only.
 3. No automated on-device E2E or golden tests in the repo; live verification is scripted outside the repo and summarised.
 4. Supabase Dashboard follow-ups are not code and cannot be verified from Git: Redirect URL `smartkabari://auth-callback` and a non-localhost Site URL in Auth URL configuration; custom SMTP or Send Email hook for delivery to users outside the Supabase team; if custom SMTP is configured, optionally update templates with `{{ .Token }}` and build with `AUTH_EMAIL_OTP=true`.
 5. In-app alert switches store preferences only; there is no push infrastructure to verify.
 6. Admin support queue exists only as RPCs; no UI to verify.
+7. Migrations `0014`–`0016` and the expanded 78-material seed are in the repository but not yet applied to the live project; the updated 10-check audit script and the avatar, catalogue and area paths have not been run live.
 
 **Manual checklist for the v1.1.0 device pass**
 
@@ -3465,7 +3587,13 @@ The earlier `v1.0.0` APK was 55,777,067 bytes with SHA-256 `CDD87777ECE4247A4180
 | Request pickup → use saved address chip | Address and area filled; request completes with `?created=1` banner |
 | Support → send request; request deletion; cancel | Ticket appears with Open chip; "Deletion requested" banner; Profile shows DELETION PENDING; cancel restores normal state |
 | Airplane mode during any write | Offline banner appears; mapped network message; no queued write; data intact after reconnect |
-| Welcome/Walkthrough at 200% text and TalkBack | No clipped CTAs; step semantics read correctly; Help/Privacy/Terms reachable signed out |
+| Welcome/Walkthrough at 200% text and TalkBack | Logo emblem, wordmark and tagline visible; no clipped CTAs; step semantics read correctly; Help/Privacy/Terms reachable signed out |
+| Home | Six equal quick-action tiles (Book a pickup, Rates, Pickups, Saved addresses, Activity, Support); header avatar opens Profile; "What's your scrap worth?" card with Estimate value |
+| Launcher icon and splash | Logo-derived adaptive/legacy icon and the Android 12+ splash (paper light, night dark) render; legacy launch background shows the splash logo |
+| Profile → Change photo → Choose from gallery / Take photo | Photo sheet offers both; picking uploads, shows a spinner and the snackbar "Profile photo updated."; avatar renders from the signed URL; Remove photo confirms then restores initials |
+| Profile → Change photo with an image over 2 MB | Message "Image is too large. Choose a photo under 2 MB."; existing avatar unchanged |
+| Catalogue → select Battery category | Safety banner shows the battery handling note; 10 category chips scroll; grouped list with section headers when All is selected; search/sort flatten the list |
+| Request pickup → Area → search "DHA", pick an area; then Other with 1 character and a 64-character name | Group chips filter the 271 areas; manual Other rejects under 2 characters with "Enter an area name (2–64 characters)."; valid name saves and appears in the booking and saved addresses |
 
 ### 12.12 How to Reproduce Verification
 
@@ -3505,7 +3633,7 @@ SmartKabari was built by three students. The split was deliberately structural r
 
 | Member | Roll No. | Class | Role on the project | Primary contribution |
 |---|---|---|---|---|
-| **Sajidullah Khan** | 4995 | FOC/BSCS/F23-B | Team Lead, product owner, architect, database owner, integrator, release manager | Flutter foundation, design system, Supabase schema and RPCs, authentication and routing, customer home, booking detail and confirmation, all integration work, Phases 0–6, and releases `v0.1.0-foundation`, `v1.0.0`, `v1.1.0` |
+| **Sajidullah Khan** | 4995 | FOC/BSCS/F23-B | Team Lead, product owner, architect, database owner, integrator, release manager | Flutter foundation, design system, Supabase schema and RPCs, authentication and routing, customer home, booking detail and confirmation, all integration work, Phases 0–6, releases `v0.1.0-foundation`, `v1.0.0`, `v1.1.0`, and the post-`v1.1.0` Kraft Ledger 2.0 redesign (palette and brand assets, profile pictures, catalogue expansion, area picker) |
 | **Muhammad Nouman Rana** | 4968 | FOC/BSCS/F23-B | Part B owner — customer discovery, request and receipt | Catalogue, material detail, estimate, request pickup, pickups list, receipt, and the base Profile screen (edit form and shared layout) |
 | **Hasnain Ahmed** | 4980 | FOC/BSCS/F23-B | Part C owner — collector workspace | Open jobs list, job detail and atomic accept, active jobs, weigh pickup, earnings, and the collector summary section of Profile |
 
@@ -3540,8 +3668,8 @@ The ownership matrix was defined before implementation started, so every PR coul
 | Path | Owner | Notes |
 |---|---|---|
 | `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `.gitignore`, `README.md`, `docs/**` | Sajid | Read-only for others |
-| `android/**`, `assets/**`, `config/**` | Sajid | Signing, manifest, fonts, launcher icons |
-| `supabase/**` (migrations `0001`–`0013`, seed, audit SQL) | Sajid | Server contract and database |
+| `android/**`, `assets/**`, `config/**`, `tools/**` | Sajid | Signing, manifest, fonts, logo-derived launcher icons and splash, `tools/generate_brand_assets.py` |
+| `supabase/**` (migrations `0001`–`0016`, seed, audit SQL) | Sajid | Server contract and database |
 | `.github/**` | Sajid | CI workflow |
 | `lib/main.dart`, `lib/app.dart` | Sajid | Startup, deep-link recovery override, theme mode |
 | `lib/core/**`, `lib/domain/**`, `lib/data/**` | Sajid | Router, theme, widgets, providers, models, repositories, error mapping |
@@ -3553,17 +3681,17 @@ The ownership matrix was defined before implementation started, so every PR coul
 | `lib/features/notifications/**` | Sajid | Phases 1–3 (migration `0013`) |
 | `lib/features/support/**` | Sajid | Phases 1–3 and 5 (support, Help & FAQ, legal pages) |
 | `lib/features/shared/**` | Sajid | Unused placeholder scaffold |
-| `lib/features/catalog/**`, `estimate/**`, `request/**`, `pickups/**` | Nouman | Part B screens; **Phases 0–6 changes inside these folders were implemented and integrated by Sajid** (shared pickups widgets, `pickups` receipt copy/share and history search, saved-address reuse in `request`, material-detail guidance) |
-| `lib/features/profile/**` | Nouman (base), Hasnain (collector summary), Sajid (Phases 4–5) | The single shared Profile screen: Nouman built the identity card and edit form; Hasnain added the collector **Your record** section; Sajid added Appearance, Alerts, Activity/support/legal link tiles and the deletion-pending badge. See §13.7 for the breakdown |
+| `lib/features/catalog/**`, `estimate/**`, `request/**`, `pickups/**` | Nouman | Part B screens; **Phases 0–6 changes and the post-`v1.1.0` redesign inside these folders were implemented and integrated by Sajid** (shared pickups widgets, `pickups` receipt copy/share and history search, saved-address reuse in `request`, material-detail guidance, catalogue restyle and `category_meta.dart`) |
+| `lib/features/profile/**` | Nouman (base), Hasnain (collector summary), Sajid (Phases 4–5 and post-`v1.1.0` redesign) | The single shared Profile screen: Nouman built the identity card and edit form; Hasnain added the collector **Your record** section; Sajid added Appearance, Alerts, Activity/support/legal link tiles, the deletion-pending badge, and after `v1.1.0` the avatar/photo sheet, account-status card and `avatar_controller.dart`. See §13.7 for the breakdown |
 | `lib/features/collector/**` | Hasnain | Part C screens; **Phases 0–6 extensions inside the folder were implemented and integrated by Sajid** (jobs `NEW` badge and sort, job-detail next-step note, weigh estimated-weight warning and step semantics, earnings summaries/filters/search/receipt links) |
-| `test/core/**` | Sajid | 7 files |
+| `test/core/**`, `test/brand_assets_test.dart` | Sajid | 10 core files plus the root brand-assets file |
 | `test/features/auth/**`, `home/**`, `booking/**` | Sajid | 5 + 1 + 2 files |
 | `test/features/admin/**`, `onboarding/**`, `settings/**`, `addresses/**`, `notifications/**`, `support/**` | Sajid | Phase 0–6 tests (11 files across these folders) |
-| `test/features/catalog/**`, `estimate/**`, `request/**`, `pickups/**`, `profile/**` | Nouman | Part B tests; Phase 0–6 additions in these folders were written by Sajid as part of the phase commits |
+| `test/features/catalog/**`, `estimate/**`, `request/**`, `pickups/**`, `profile/**` | Nouman | Part B tests; Phase 0–6 and redesigned additions in these folders (including `category_meta_test.dart` and `avatar_test.dart`) were written by Sajid |
 | `test/features/collector/**` | Hasnain | Part C tests; Phase 0–6 additions written by Sajid |
 | `test/fakes/fake_repositories.dart` | Sajid | Shared fakes implementing the repository contracts |
 
-**Important attribution note.** Part B and Part C work refers to the original feature screens delivered through pull requests #1–#5. The subsequent Phase 0–6 enhancement programme and the free-plan authentication/release work were carried out by Sajidullah Khan as team lead (commit `0b50357` for Phases 0–6 and `07b7925` for the free-plan and release changes), even where the changed files live in folders originally owned by Nouman or Hasnain. This report therefore credits Nouman and Hasnain only with the Part B and Part C contributions they actually delivered, and credits the phase work to Sajid.
+**Important attribution note.** Part B and Part C work refers to the original feature screens delivered through pull requests #1–#5. The subsequent Phase 0–6 enhancement programme and the free-plan authentication/release work were carried out by Sajidullah Khan as team lead (commit `0b50357` for Phases 0–6 and `07b7925` for the free-plan and release changes), even where the changed files live in folders originally owned by Nouman or Hasnain. The post-`v1.1.0` Kraft Ledger 2.0 redesign, migrations `0014`–`0016`, brand assets and the expanded test suite were likewise carried out by Sajidullah Khan. This report therefore credits Nouman and Hasnain only with the Part B and Part C contributions they actually delivered, and credits the phase and redesign work to Sajid.
 
 ### 13.4 Sajidullah Khan — Team Lead
 
@@ -3587,6 +3715,7 @@ The ownership matrix was defined before implementation started, so every PR coul
 | Phase 4 | Welcome and role walkthroughs, theme and alert settings, Activity centre and bell, offline banner/reconnect bus, receipt copy/share, collector sort and NEW badge, earnings summaries, profile links and stats, accessibility polish | Onboarding, settings, connectivity, and extensions across customer/collector/shared screens |
 | Phases 5–6 | Help & FAQ, privacy/terms, optional-extras deferral, test expansion, dependency/file audit, release `v1.1.0+2` | `help_screen.dart`, CI, 36 test files, `v1.1.0` tag and GitHub release |
 | Free-plan auth and release prep | Link-first confirmation and recovery, `RecoveryAwarePkceStorage`, `AUTH_EMAIL_OTP` flag, branded launcher icons, release signing configuration, `07b7925` | `verify_email_screen.dart`, `forgot_password_screen.dart`, `recovery_pkce_storage.dart`, `android/**`, `v1.1.0` |
+| Kraft Ledger 2.0 redesign (post-`v1.1.0`) | Logo-anchored forest/leaf/lime palette, refreshed shared widgets (`PageHeader`, `AppCard`, `ActionGrid`, `ProfileAvatar`, `StatusBanner`, `SegmentedControl`), branded Welcome and restyled screens, logo-derived icons and Android 12+ splash, profile pictures (private `avatars` bucket, signed URLs, RPCs), 78-material catalogue in 10 categories, searchable 271-area picker with typed "Other", migrations `0014`–`0016`, 332-test suite | `lib/core/theme/**`, `lib/core/widgets/widgets.dart`, `lib/core/config/areas.dart`, `assets/brand/**`, `tools/generate_brand_assets.py`, `lib/features/profile/**`, `supabase/migrations/0014`–`0016`, `supabase/seed.sql`, `docs/UI_REDESIGN_PLAN.md` |
 
 **Files most associated with this role:** `supabase/**`, `lib/core/**`, `lib/domain/**`, `lib/data/**`, `lib/main.dart`, `lib/app.dart`, `lib/features/{auth,shell,home,booking,admin,onboarding,settings,addresses,notifications,support,gallery}/**`, `test/core/**`.
 
@@ -3616,7 +3745,7 @@ The ownership matrix was defined before implementation started, so every PR coul
 | #3 | `part-b/request-pickups` | `6d24d9c` — request pickup and pickups list | `f6f9651` |
 | #4 | `part-b/receipt-profile` | `dd6e8d2` — receipt and profile | `4cf2b98` |
 
-**Not attributed to this role:** the Phase 0–6 changes later made inside `catalog/`, `estimate/`, `request/`, `pickups/` and `profile/` (for example request-form saved-address reuse, receipt copy/share, pickups search, material-detail guidance, profile settings and link tiles). Those were implemented by Sajid as part of the phase commits and are listed under §13.4 and §13.7.
+**Not attributed to this role:** the Phase 0–6 changes later made inside `catalog/`, `estimate/`, `request/`, `pickups/` and `profile/` (for example request-form saved-address reuse, receipt copy/share, pickups search, material-detail guidance, profile settings and link tiles). Those were implemented by Sajid as part of the phase commits and are listed under §13.4 and §13.7. The post-`v1.1.0` redesign of the catalogue, request, pickups, receipt, estimate and shared profile screens, and the catalogue expansion, were also implemented by Sajid.
 
 ### 13.6 Hasnain Ahmed
 
@@ -3642,7 +3771,7 @@ The ownership matrix was defined before implementation started, so every PR coul
 | #1 | `part-c/jobs-accept` | `ceb499f` — open jobs and atomic accept | `f63f64f` |
 | #5 | `part-c/weigh-earnings` | `f1bb61c` — active jobs, weighing and earnings | `7c6e8c0` |
 
-**Not attributed to this role:** the Phase 0–6 extensions later made inside `collector/` (the jobs `NEW` badge, additional sorts, job-detail next-step note, weigh estimated-weight warning and step-progress semantics, earnings summary cards/period segments/day grouping and the richer Profile collector stats) were implemented by Sajid as part of the phase commits and are listed under §13.4 and §13.7.
+**Not attributed to this role:** the Phase 0–6 extensions later made inside `collector/` (the jobs `NEW` badge, additional sorts, job-detail next-step note, weigh estimated-weight warning and step-progress semantics, earnings summary cards/period segments/day grouping and the richer Profile collector stats) were implemented by Sajid as part of the phase commits and are listed under §13.4 and §13.7. The post-`v1.1.0` redesign of the jobs, job detail, active jobs, weigh and earnings screens was also implemented by Sajid.
 
 ### 13.7 Contribution Summary by Feature and Screen
 
@@ -3653,16 +3782,17 @@ The table separates the **original feature owner** from the **Phase 0–6 owner*
 | Foundation, router, DI, theme, shared widgets | Sajid | Sajid | — |
 | Database migrations `0001`–`0008`, seed | Sajid | — | all base tables, RPCs, RLS |
 | Database migrations `0009`–`0013` | Sajid | Sajid | hardening, catalogue alignment, `list_open_jobs` fix, admin review, platform enablers |
+| Database migrations `0014`–`0016` (post-`v1.1.0`) | — | Sajid | profile avatars and private `avatars` bucket with `set_my_avatar`/`clear_my_avatar`, 78-material/10-category catalogue expansion, area length 2–64 with recreated `create_booking`, `update_my_profile` and `save_saved_address` |
 | Welcome, Walkthrough, Startup gate | Sajid | Sajid (Phase 4) | `SharedPreferences` flags |
 | Login, Sign-up, Pending, Suspended | Sajid | Sajid (Phase 4 / free-plan auth) — Verify email, Forgot/Reset password, link-first flow, recovery PKCE, pending auto-refresh, suspended reason | `handle_new_user`, `profiles` Realtime |
 | Customer shell, Customer Home | Sajid | Sajid — bell, shortcuts, recent receipt, 200% checks | — |
-| Catalogue, Material detail, Estimate | Nouman | Sajid — material-detail next-step guidance and non-retryable error handling; estimate draft persistence | `material_current_prices`, `Pricing`, `EstimateDraftStore` |
+| Catalogue, Material detail, Estimate | Nouman | Sajid — material-detail next-step guidance and non-retryable error handling; estimate draft persistence; post-`v1.1.0` catalogue restyle, `category_meta.dart` and 10-category/78-material expansion | `material_current_prices`, `0015`, `Pricing`, `EstimateDraftStore` |
 | Request pickup | Nouman | Sajid — saved-address chips, prefilled items, field-focused error guidance | `create_booking`, `saved_addresses` |
 | Pickups | Nouman | Sajid — slip search, next-pickup line, all-states coverage | RLS reads |
 | Booking detail | Sajid | Sajid — status reasons, item ledger polish, completed state | `cancel_booking`, `confirm_booking`, Realtime |
 | Receipt | Nouman | Sajid — copy receipt / Book again, receipt links from notifications and earnings | `transactions`, `receipt_no_seq` |
 | Saved addresses | - | Sajid (Phases 1–3) | `saved_addresses`, `save_saved_address`, `delete_saved_address` |
-| Profile — base | Nouman | Sajid (Phases 4–5) — Appearance, Alerts, Activity/support/legal links, deletion badge, admin entry, collector stats wiring | `update_my_profile`, settings store |
+| Profile — base | Nouman | Sajid (Phases 4–5 and post-`v1.1.0`) — Appearance, Alerts, Activity/support/legal links, deletion badge, admin entry, collector stats wiring; avatar/photo sheet and account-status card in the redesign | `update_my_profile`, settings store, `set_my_avatar`, `clear_my_avatar`, `avatars` bucket |
 | Profile — collector summary | Hasnain | Sajid — Phase 4–5 statistics and deletion badge | own bookings/transactions |
 | Collector shell | Sajid | Sajid | — |
 | Jobs, Job detail | Hasnain | Sajid (Phase 4) — poll timer, `NEW` badge, sort options, next-step note | `list_open_jobs`, `get_open_job`, `accept_booking` |
@@ -3674,13 +3804,14 @@ The table separates the **original feature owner** from the **Phase 0–6 owner*
 | Help & FAQ, Privacy, Terms | — | Sajid (Phase 5) | static content |
 | Admin review console | — | Sajid (Phase 0) | `admin_users`, `admin_audit_log`, `is_admin`, `admin_list_collectors`, `admin_review_collector`, `admin_list_audit` |
 | Offline banner, connectivity bus, reconnect refetch | — | Sajid (Phase 4, building on the earlier error mapper) | client only |
-| Tests: `test/core/**`, `test/features/{auth,home,booking,admin,onboarding,settings,addresses,notifications,support}/**` | Sajid | Sajid | — |
-| Tests: `test/features/{catalog,estimate,request,pickups,profile}/**` | Nouman | Sajid — Phase 0–6 cases added in the same folders | — |
-| Tests: `test/features/collector/**` | Hasnain | Sajid — Phase 0–6 cases added in the same folder | — |
+| Tests: `test/brand_assets_test.dart`, `test/core/**`, `test/features/{auth,home,booking,admin,onboarding,settings,addresses,notifications,support}/**` | Sajid | Sajid | — |
+| Tests: `test/features/{catalog,estimate,request,pickups,profile}/**` | Nouman | Sajid — Phase 0–6 and redesign cases added in the same folders (incl. `category_meta_test.dart`, `avatar_test.dart`) | — |
+| Tests: `test/features/collector/**` | Hasnain | Sajid — Phase 0–6 and redesign cases added in the same folder | — |
+| Kraft Ledger 2.0 redesign: theme, shared widgets, brand assets, launcher icon/splash, screen restyling | — | Sajid (post-`v1.1.0`) | `lib/core/theme/**`, `widgets.dart`, `assets/brand/`, `tools/generate_brand_assets.py`, `android/app/src/main/res/**` |
 | Fakes `test/fakes/fake_repositories.dart` | Sajid | Sajid | — |
 | CI, release builds, tag, GitHub release, report | Sajid | Sajid | — |
 
-**Approximate effort split.** Original Part B and Part C deliveries account for the 5 pull requests merged on 20 December 2026. Everything else — the foundation, database, customer home, booking detail, integration, all Phases 0–6, the free-plan authentication work and both releases — was delivered directly on `main` by the team lead, which is the large majority of the repository's commits and code lines. The exact line-level split is less meaningful than the ownership table because both feature owners built on top of shared widgets, providers and repositories that Sajid wrote; it is more accurate to say that every screen is a collaboration between the shared foundation and the feature owner.
+**Approximate effort split.** Original Part B and Part C deliveries account for the 5 pull requests merged on 20 December 2026. Everything else — the foundation, database, customer home, booking detail, integration, all Phases 0–6, the free-plan authentication work, both releases and the post-`v1.1.0` Kraft Ledger 2.0 redesign — was delivered directly on `main` by the team lead, which is the large majority of the repository's commits and code lines. The exact line-level split is less meaningful than the ownership table because both feature owners built on top of shared widgets, providers and repositories that Sajid wrote; it is more accurate to say that every screen is a collaboration between the shared foundation and the feature owner.
 
 ### 13.8 Shared Responsibilities
 
@@ -3688,7 +3819,7 @@ Some responsibilities cannot be assigned to a single folder:
 
 - **Contract discipline.** All three members were bound by the master specification's contracts. Nouman and Hasnain wrote only inside their owned folders and tests, and requested contract changes through the lead instead of editing shared files.
 - **Pull-request review.** Sajid reviewed every PR against the ownership globs, contract stability, server-authority rules, error mapping, state coverage, design tokens, accessibility and CI status before merging.
-- **Testing.** Each owner wrote tests for their own modules; Sajid wrote the shared fakes and the core/route/error/widget tests, and later expanded the suite to 288 tests across 36 files.
+- **Testing.** Each owner wrote tests for their own modules; Sajid wrote the shared fakes and the core/route/error/widget tests, and later expanded the suite; it stands at 332 tests across 43 files on `main` (288 across 36 files at the `v1.1.0` tag).
 - **Verification.** Live verification (security audit, RPC smoke, E2E matrix, race test, admin probes) and release builds were run by Sajid. Demo accounts and the live Supabase project were used by all members for manual checks during their parts.
 - **Demo and viva preparation.** The team lead prepared the ten-minute demo script and viva question list; Nouman and Hasnain were consulted and rehearsed their parts of the loop.
 - **Documentation.** The master specification and part guides were authored and maintained by Sajid; this report was assembled from them and from the repository state.
@@ -3753,7 +3884,8 @@ The repository history tells the story of the project in order. Representative c
 | Part B/C PRs | `ceb499f`, `63454f9`, `6d24d9c`, `dd6e8d2`, `f1bb61c` | Hasnain / Nouman | Feature branches merged through PRs #1–#5 |
 | v1.0.0 | `719287d` | Sajid | Complete A7 integration pass — tagged `v1.0.0` |
 | Phases 0–6 | `0b50357` | Sajid | Complete phases 0–6: OTP/link auth foundations, admin review, notifications, addresses, support, polish, tests |
-| v1.1.0 | `07b7925` | Sajid | Free-plan link-first auth, branded icons, release signing setup — tagged `v1.1.0`, marked **Latest** |
+| v1.1.0 | `07b7925` | Sajid | Free-plan link-first auth, branded icons, release signing setup — tagged `v1.1.0` |
+| redesign | `9f402f2` | Sajid | Kraft Ledger 2.0 redesign: logo palette and brand assets, shared widget refresh, 271-area picker, 78-material catalogue, profile avatars, migrations `0014`–`0016` |
 
 **Tags and releases**
 
@@ -3788,7 +3920,7 @@ The planned intermediate tags `v0.3.0-flow`, `v0.8.0-rc` were not created; the t
 5. `flutter analyze`.
 6. `flutter test`.
 
-The same sequence was run locally on Windows before each release, plus the live database and API verification scripts. CI therefore enforces formatting, static analysis and the full 288-test suite on every change; it does not run the live Supabase scripts because those require project credentials, which are deliberately never stored in the repository.
+The same sequence was run locally on Windows before each release, plus the live database and API verification scripts. CI therefore enforces formatting, static analysis and the full test suite (332 tests across 43 files on `main`; 288 across 36 at the `v1.1.0` tag) on every change; it does not run the live Supabase scripts because those require project credentials, which are deliberately never stored in the repository.
 
 ### 14.5 Definition of Done and Review Checklist
 
@@ -3868,9 +4000,9 @@ The complete decision log is in Appendix D. The decisions that most shaped the p
 - **Link-first auth on the Supabase Free plan** — matches what the locked built-in mailer actually sends, with 6-digit code mode behind `AUTH_EMAIL_OTP` for projects with custom SMTP.
 - **Phases 0–6 as a post-release enhancement programme** — each phase had to either keep the security model unchanged or strengthen it, and every phase added tests.
 
-### 14.9 Phase Plan (Phases 0–6)
+### 14.9 Phase Plan (Phases 0–6 and the redesign)
 
-After `v1.0.0`, the team lead planned and executed seven phases on top of the released loop. Each phase ended with tests and, where relevant, a migration and specification update.
+After `v1.0.0`, the team lead planned and executed seven phases on top of the released loop, and after `v1.1.0` a further redesign phase planned in `docs/UI_REDESIGN_PLAN.md`. Each phase ended with tests and, where relevant, a migration and specification update.
 
 | Phase | Theme | Main deliverables | Server / migration | Tests added |
 |---|---|---|---|---|
@@ -3878,9 +4010,10 @@ After `v1.0.0`, the team lead planned and executed seven phases on top of the re
 | **Phases 1–3** | Platform enablers: saved addresses, notifications and Activity, support and account deletion | **Saved addresses:** list, add/edit/delete sheet, reuse chips on Request pickup. **Notifications:** in-app feed grouped Today/Yesterday/Earlier, bell with unread badge, mark one/all read, role-aware tap navigation. **Support:** form with category/subject/message, own-request history with status chips and admin reply, account-deletion request and cancel, deletion-pending status in Profile | `0013_platform_enablers.sql` — `saved_addresses` + save/delete RPCs; `notifications` + trigger functions for booking/account/support events + mark-read RPCs + Realtime publication; `support_requests` + support/deletion RPCs + admin list/update support RPCs; `profiles.deletion_requested_at`; owner-only RLS and RPC-only writes | `saved_addresses_test.dart`, `activity_test.dart`, `support_test.dart`; profile/routing updates |
 | **Phase 4** | Onboarding, settings and product polish | Welcome, customer/collector walkthroughs, theme + local alert preferences, Activity tile and bell, offline banner and reconnect refresh, saved-address reuse, receipt copy/share, collector jobs sort + NEW badge, earnings summaries/filters/search/day grouping/receipt links, profile link tiles and collector stats, accessibility fixes (step semantics, live regions, retry only when retryable, 200% text tests) | Client-side plus schema fields used by the above | New onboarding and settings suites; extensions across screens |
 | **Phase 5** | Scope decisions and deferred extras | Help & FAQ tailored to role, Privacy policy and Terms of Use reachable signed out; explicit decisions to defer weigh proof photos, ratings, phone-number OTP, push notifications and Urdu/RTL | Static content | Support/legal cases |
+| **Phase 7 (redesign)** | Kraft Ledger 2.0 redesign and feature expansion (post-`v1.1.0`) | Logo-anchored forest/leaf/lime palette and refreshed shared widgets; logo emblem and branded Welcome; `PageHeader`/`AppCard`/`ActionGrid`/`StatusBanner`/`SegmentedControl`/`ProfileAvatar` applied across screens; profile pictures; 78-material catalogue in 10 categories; 271-area searchable picker with typed "Other"; logo-derived adaptive/legacy icons and Android 12+ splash; report and plan updated | `0014_profile_avatars.sql`, `0015_catalogue_expansion.sql`, `0016_area_length.sql`; `supabase/seed.sql` (78 materials); 10-check audit | `areas_test`, `area_picker_test`, `theme_test`, `brand_assets_test`, `category_meta_test`, `avatar_test`, `help_legal_test`; validator and redesign cases extended (43 files / 332 tests) |
 | **Phase 6** | Verification and release | Format/analyze/test pass, live security audit 9/9, RPC smoke 31/31, E2E 51/51, race test, admin probes 32/32, debug and release APK builds; free-plan link-first auth rework, `RecoveryAwarePkceStorage`, branded launcher icons, release signing setup, version `1.1.0+2`, `v1.1.0` tag and GitHub release | `0009`–`0013` deployed live; no new migration in the release-prep commit | Final 36 files / 288 passing tests |
 
-**Why this order.** Phase 0 closed the biggest product gap from `v1.0.0` (collectors could be approved only through SQL) using the existing security model. Migration `0013` then added all new client-visible tables in one reviewed migration so the security audit and live suites could be extended once. Phase 4 used those tables to make the daily experience complete. Phase 5 deliberately stopped adding features and documented what was deferred. Phase 6 proved the result and shipped it. The release commit `07b7925` on top of `0b50357` finalised authentication behaviour, branding and signing so that the published APK matched the Free-plan Supabase project and looked like a real product.
+**Why this order.** Phase 0 closed the biggest product gap from `v1.0.0` (collectors could be approved only through SQL) using the existing security model. Migration `0013` then added all new client-visible tables in one reviewed migration so the security audit and live suites could be extended once. Phase 4 used those tables to make the daily experience complete. Phase 5 deliberately stopped adding features and documented what was deferred. Phase 6 proved the result and shipped it. The release commit `07b7925` on top of `0b50357` finalised authentication behaviour, branding and signing so that the published APK matched the Free-plan Supabase project and looked like a real product. The post-`v1.1.0` redesign phase (Phase 7 in `docs/UI_REDESIGN_PLAN.md`) followed on `main`; its three migrations and expanded seed are committed but still await operator application to the live project (§16.3).
 
 ---
 
@@ -3923,12 +4056,15 @@ No Node.js, Docker, Firebase or paid service is required to build or run the app
    | `0011_fix_list_open_jobs.sql` | Fixes the `list_open_jobs` name collision |
    | `0012_admin_review_and_verification.sql` | Admin allowlist, review metadata, audit log, admin RPCs, `profiles` Realtime |
    | `0013_platform_enablers.sql` | Saved addresses, notifications and triggers, support requests, deletion workflow, admin support RPCs, `notifications` Realtime |
+   | `0014_profile_avatars.sql` | Profile-picture columns on `profiles`, private `avatars` bucket (2 MB, jpeg/png/webp), four `storage.objects` policies, `set_my_avatar` / `clear_my_avatar` |
+   | `0015_catalogue_expansion.sql` | Widens `materials.category` to 10 categories and adds 70 materials with default prices where none exists |
+   | `0016_area_length.sql` | Widens area to 2–64 and recreates `create_booking`, `update_my_profile` and `save_saved_address` |
 
-3. Apply `supabase/seed.sql`. It publishes the eight active materials with their reference rates and adds the seed data needed for a demo.
-4. Run `supabase/tests/security_audit.sql` in the SQL editor and confirm every check passes (9/9 on the live project).
+3. Apply `supabase/seed.sql`. It publishes 78 active materials across 10 categories with their reference rates and adds the seed data needed for a demo. Materials added by `0015` receive a default price only when no price exists for them, so re-running never overwrites an operator's rate change.
+4. Run `supabase/tests/security_audit.sql` in the SQL editor and confirm every check passes (the script now has 10 checks; the live project passed 9/9 at `v1.1.0`, before `0014`–`0016` were applied).
 5. Optionally run `supabase/config.jsonc` with the Supabase CLI for local development.
 
-**Seed result (live project):** 8 active materials, all with current prices — newspaper 3000, cardboard 2200, PET 6000, hard plastic 3500, aluminium 32000, iron/steel 9000, glass 200, e-waste 15000 paisa/kg. Pickup areas: G-11, G-10, G-9, F-10, F-11, H-13, I-8, I-10, E-11, D-12. Slots: morning 9 am–12 pm, afternoon 12–3 pm, evening 3–6 pm. City: Islamabad.
+**Seed result (live project at `v1.1.0`):** 8 active materials, all with current prices — newspaper 3000, cardboard 2200, PET 6000, hard plastic 3500, aluminium 32000, iron/steel 9000, glass 200, e-waste 15000 paisa/kg. The updated `seed.sql` and `0015` expand this to 78 materials across 10 categories (paper, plastic, metal, glass, e_waste, textile, rubber, battery, organic, construction) and must be applied to the live project before the expanded catalogue appears there. Pickup areas: the app's picker offers 271 Islamabad areas in six groups or a typed "Other" entry of 2–64 characters; the server stores the chosen text (2–64 characters) and does not restrict it to a list. Slots: morning 9 am–12 pm, afternoon 12–3 pm, evening 3–6 pm. City: Islamabad.
 
 ### 15.3 Local Configuration
 
@@ -4120,11 +4256,12 @@ The report states limitations plainly so that what is delivered can be judged se
 | Push notifications | No FCM/APNs integration. Notifications are in-app only and appear when the user opens the app or when the feed is streamed | Users are not alerted while the app is closed; Profile alert switches store preferences only and the UI says so |
 | Email delivery on Free plan | Built-in mailer reaches only team addresses and locks link-only templates; dashboard redirect/SMTP steps are not code | Outside users cannot complete verification/recovery until an operator completes those dashboard steps |
 | Admin support tooling | Admin RPCs for listing and updating support tickets exist, but no admin screen ships | Operators handle tickets through the API/SQL; end users can still submit and track them in-app |
-| Device verification of `v1.1.0` | New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review) and profile/collector additions have widget tests and static review but no on-device screenshots/TalkBack/200% pass yet | Real-device layout, keyboard, deep-link exchange and TalkBack on the new screens are unconfirmed until §12.11 is executed |
+| Device verification of `v1.1.0` and the redesign | New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review), profile/collector additions and the Kraft Ledger 2.0 redesign (logo palette and widgets, area picker, expanded catalogue, profile pictures, launcher icon and splash) have widget tests and static review but no on-device pass yet | Real-device layout, keyboard, deep-link exchange, TalkBack, picker usability and avatar upload are unconfirmed until §12.11 is executed |
+| Live database vs repository | Migrations `0014`–`0016` and the expanded 78-material seed are committed but not applied to the live project, which remains at `v1.1.0` (migrations through `0013`, 8 materials) | Avatar upload/removal and areas over 40 characters fail against the live schema until an operator applies the migrations; the 70 additional materials and the new Storage bucket are absent there |
 | Offline writes | No offline queue; reads stay visible and show a banner, but writes fail with a retryable message | Users must retry a request/confirm/cancel after connectivity returns; intentional for cash transactions |
 | Automated on-device E2E | Live verification scripts are not stored in the repository, and there are no golden/integration tests | Reproducing live verification requires operator credentials and manual script setup |
 | Localisation | English only; no Urdu or RTL | Reduced accessibility for Urdu-first users |
-| Media and evidence | No weigh proof photos, no ratings, no phone-number OTP | Trust relies on the recorded weights, the customer confirmation step and support follow-up |
+| Media and evidence | One optional profile picture is supported; there are no weigh proof photos, no ratings and no phone-number OTP | Trust beyond the profile picture relies on the recorded weights, the customer confirmation step and support follow-up |
 | Payment | Cash only; no digital payment gateway | Consistent with the product scope, but no in-app payment trail beyond the recorded `CASH` transaction |
 | Accounts | Account deletion is a reviewed request workflow, not self-service erasure, and there is no self-reactivation after suspension | Operator involvement is required for deletion and for suspended accounts |
 | Shared devices | On-device preferences (theme, alert switches, estimate draft) are not per-user and survive sign-out | A second user on the same device inherits local preferences and draft (server data is isolated per user) |
@@ -4144,7 +4281,11 @@ The report states limitations plainly so that what is delivered can be judged se
 | Milestone tags | `v0.3.0-flow` and `v0.8.0-rc` planned | Only `v0.1.0-foundation`, `v1.0.0`, `v1.1.0` exist | Bookkeeping simplification after PR integration; no scope was cut |
 | Phase 5 optional extras | Weigh proof photos, ratings, phone-number OTP, push, Urdu/RTL were optional | Deferred | Kept the release focused and truthful; documented 2026-12-21 |
 | `v1.1.0` release pass | Device pass expected before release | Release published after automated, live API and build verification; device pass pending | No emulator/device was available on the build host that day; gap disclosed in README, release notes and §12.11 |
-| Collector Profile ownership | Part B owned `profile/**`; Part C had a profile tab | Shared `ProfileScreen` with Part B base, Part C collector summary, and lead-owned Phases 4–5 sections | One screen serves both roles; split documented in §13.3 and §13.7 |
+| Collector Profile ownership | Part B owned `profile/**`; Part C had a profile tab | Shared `ProfileScreen` with Part B base, Part C collector summary, lead-owned Phases 4–5 sections and the post-`v1.1.0` avatar/account-status redesign | One screen serves both roles; split documented in §13.3 and §13.7 |
+| Seed catalogue size | Eight demo materials in five categories | 78 materials across 10 categories in `0015` and `seed.sql`, with the original eight prices unchanged | Operator-approved expansion for a fuller catalogue; the live project still shows the original eight until applied |
+| Profile pictures | Out of scope at `v1.1.0` ("no avatars") | Optional profile picture in a private `avatars` bucket with signed URLs and RPC-only metadata | Added after `v1.1.0` as an explicitly requested feature; no other media uploads were added |
+| Pickup areas | Fixed 10 Islamabad areas, 2–40 characters | 271 searchable areas in six groups plus typed "Other", 2–64 characters (`0016`) | Real Islamabad addresses rarely fit a 10-area list or 40 characters |
+| Design system revision | Kraft Ledger palette (moss, ochre, kraft) | Kraft Ledger 2.0 anchored to the SmartKabari logo (forest, leaf, lime) with logo-derived icons and splash | Kept the Kraft Ledger identity while aligning colour and assets with the product logo, as approved |
 
 ### 16.3 Operator Follow-Ups
 
@@ -4153,9 +4294,10 @@ These items are configuration or verification, not missing code, and are listed 
 1. **Supabase Dashboard → Authentication → URL Configuration:** set **Site URL** to a real URL (not `localhost:3000`) and add `smartkabari://auth-callback` to **Redirect URLs**.
 2. **Email delivery:** configure custom SMTP or a Send Email hook so confirmation and recovery emails reach addresses outside the Supabase team.
 3. **Optional code mode:** if desired, add `{{ .Token }}` to the confirmation and recovery templates and build with `AUTH_EMAIL_OTP=true`.
-4. **`v1.1.0` device pass:** install `SmartKabari-v1.1.0.apk` on an Android device/emulator and execute the manual checklist in §12.11; capture screenshots for the new screens and add them to `docs/screenshots/` and Appendix E.
+4. **Device pass:** install the current APK built from `main` (or `SmartKabari-v1.1.0.apk`) on an Android device/emulator and execute the manual checklist in §12.11; capture screenshots for the new and redesigned screens and add them to `docs/screenshots/` and Appendix E.
 5. **Support ticket handling:** until an admin support UI exists, train operators on the two admin support RPCs (or SQL) and the deletion-request review process.
 6. **Back up the upload keystore** and its passwords outside the repository.
+7. **Apply migrations `0014`–`0016` to the live Supabase project** in filename order (via `supabase db push` or the SQL editor), apply the updated `supabase/seed.sql`, re-run `supabase/tests/security_audit.sql` and confirm all 10 checks pass, then rebuild the APK from `main` and execute the device checklist in §12.11 (including the photo, area-picker, catalogue and launcher/splash rows).
 
 ### 16.4 Future Work
 
@@ -4167,7 +4309,7 @@ These items are configuration or verification, not missing code, and are listed 
 | On-device automation | Add `integration_test` flows against a staging Supabase project and golden tests for key screens in both themes | Closes the verification gap permanently |
 | Urdu / RTL | Add localisation with `flutter_localizations`, Urdu strings and RTL layout review | Broadens accessibility in the target market |
 | Operational tooling | A price-management screen or script, scheduled backups, monitoring of error rates | Makes the system maintainable beyond a course demo |
-| Trust features | Weigh proof photos (Supabase Storage) and a two-way rating after completion | Stronger evidence for disputes; platform quality signal |
+| Trust features | Weigh proof photos (Supabase Storage, extending the private-bucket pattern now used for profile pictures) and a two-way rating after completion | Stronger evidence for disputes; platform quality signal |
 | Digital payment option | Optional wallet/bank transfer recorded alongside cash | Useful for customers without exact change, without changing the cash-first flow |
 | Notification preferences per user | Store switches server-side and honour them in trigger functions | Makes preferences consistent across devices |
 | Account lifecycle | Self-service reactivation request and an operator-side deletion execution procedure with audit | Completes the account lifecycle |
@@ -4182,9 +4324,9 @@ SmartKabari set out to make informal scrap pickup in Islamabad transparent for b
 
 The core loop works end to end. A customer estimates value, books a pickup with a price snapshot, and watches the booking update live as an approved kabariwala accepts it. The collector sees only the area, date, slot and estimated value before accepting; after the one allowed atomic acceptance, the address and contact details appear, the trip starts, and real weights are entered for every material. The server computes the final total from the snapshot price, the customer confirms the cash payment, and a numbered receipt and a permanent earnings entry are written. Along the way the database enforces the rules that matter: RPC-only writes, row locks on every transition, exact item-set validation, no client-writable admin privilege, and RLS that keeps users inside their own data until a booking connects them.
 
-The second release, `v1.1.0`, extends the loop without weakening those rules. It adds a server-guarded Admin Review console with an audit log, link-first email verification and password recovery that work with the Free-plan Supabase mailer, saved addresses, an in-app activity feed generated by database triggers, support requests and a reviewed account-deletion workflow, onboarding, theme and preference settings, offline awareness, and accessibility polish. Most of those additions are new tables served by the same `SECURITY DEFINER` RPC pattern and tested by the same suites. Automated verification stands at 288 passing tests across 36 files, a clean analyzer and formatter, a 9/9 live security audit, 31/31 RPC smoke checks, 51/51 end-to-end checks, a passed concurrency race, and 32/32 admin authorisation probes.
+The second release, `v1.1.0`, extends the loop without weakening those rules. It adds a server-guarded Admin Review console with an audit log, link-first email verification and password recovery that work with the Free-plan Supabase mailer, saved addresses, an in-app activity feed generated by database triggers, support requests and a reviewed account-deletion workflow, onboarding, theme and preference settings, offline awareness, and accessibility polish. Most of those additions are new tables served by the same `SECURITY DEFINER` RPC pattern and tested by the same suites. After `v1.1.0`, the Kraft Ledger 2.0 redesign on `main` restyled the app around the logo palette with logo-derived branding, refreshed shared widgets, 78 materials in 10 categories, a searchable 271-area picker and optional profile pictures stored in a private bucket; it adds migrations `0014`–`0016`, which are committed but still need operator application to the live project. Automated verification now stands at 332 passing tests across 43 files with a clean analyzer and formatter; the live evidence — a 9/9 security audit from before the tenth check was added, 31/31 RPC smoke checks, 51/51 end-to-end checks, a passed concurrency race and 32/32 admin authorisation probes — belongs to the `v1.1.0` state (migrations through `0013`, eight-material seed).
 
-The project also shows where the limits are. The `v1.1.0` APK has not yet been walked through on a physical device, push notifications are not enabled, operators still handle support tickets and email settings outside the app, and Urdu/RTL support is future work. These are stated rather than hidden. For a course project, the important result is not only that the screens exist, but that the team can explain why every rupee is computed in one place, why two collectors cannot claim the same job, why a customer cannot read another customer's ledger, and which evidence proves each of those claims. The three-member split — one foundation and integration owner, one customer-journey owner, one collector-workspace owner — let the work proceed in parallel without merge conflicts while keeping the security and money rules under one hand.
+The project also shows where the limits are. Neither the `v1.1.0` APK nor the post-`v1.1.0` redesign has yet been walked through on a physical device, migrations `0014`–`0016` await live application, push notifications are not enabled, operators still handle support tickets and email settings outside the app, and Urdu/RTL support is future work. These are stated rather than hidden. For a course project, the important result is not only that the screens exist, but that the team can explain why every rupee is computed in one place, why two collectors cannot claim the same job, why a customer cannot read another customer's ledger, and which evidence proves each of those claims. The three-member split — one foundation and integration owner, one customer-journey owner, one collector-workspace owner — let the work proceed in parallel without merge conflicts while keeping the security and money rules under one hand.
 
 ---
 
@@ -4273,8 +4415,8 @@ All functions live in schema `public`. Every client-callable RPC is `SECURITY DE
 | Function | Caller | Returns | Purpose in one line |
 |---|---|---|---|
 | `is_admin()` | Any authenticated user | `boolean` | True when `auth.uid()` is in `admin_users` |
-| `update_my_profile(p_full_name, p_phone, p_city, p_area)` | Any authenticated user | profile row / void | Validates and updates own name (2–80), Pakistani phone, city, optional area; cannot change role/status |
-| `create_booking(p_address_line, p_area, p_city, p_pickup_date, p_slot, p_notes, p_items)` | Active customer | `uuid` | Validates input, snapshots current prices for 1–8 unique materials, inserts booking and items, computes estimated total |
+| `update_my_profile(p_full_name, p_phone, p_city, p_area)` | Any authenticated user | profile row / void | Validates and updates own name (2–80), Pakistani phone, city, and area (empty clears it, otherwise 2–64 characters after trimming); cannot change role/status |
+| `create_booking(p_address_line, p_area, p_city, p_pickup_date, p_slot, p_notes, p_items)` | Active customer | `uuid` | Validates input (address 10–160, area 2–64 after trimming, date today..+14), snapshots current prices for 1–8 unique materials, inserts booking and items, computes estimated total |
 | `cancel_booking(p_booking_id)` | Booking's customer | `void` | Cancels only in `requested` or `accepted`; sets `cancelled_at`; triggers notifications |
 | `confirm_booking(p_booking_id)` | Booking's customer | `void` | Confirms `weighed` booking, sets `completed`, inserts the single cash transaction with receipt number |
 | `list_open_jobs()` | Active collector | table | Open `requested` bookings in the collector's city, excluding own, without PII (no address, notes, customer id/name/phone) |
@@ -4282,7 +4424,9 @@ All functions live in schema `public`. Every client-callable RPC is `SECURITY DE
 | `accept_booking(p_booking_id)` | Active collector | `void` | Atomic conditional update `requested → accepted`, sets `collector_id` and `accepted_at`; loser gets `BOOKING_ALREADY_TAKEN` |
 | `start_booking(p_booking_id)` | Assigned collector | `void` | `accepted → in_progress`, sets `started_at` |
 | `submit_weights(p_booking_id, p_items)` | Assigned collector | `integer` (final total paisa) | Validates exact item set and 0–500,000 g per item, calculates line totals from snapshot price, sets `weighed` |
-| `save_saved_address(p_label, p_address_line, p_area, p_city, p_address_id)` | Customer | `uuid` | Creates or updates own saved address; validates lengths, unique label and max 10 |
+| `save_saved_address(p_label, p_address_line, p_area, p_city, p_address_id)` | Customer | `uuid` | Creates or updates own saved address; validates lengths (label 1–40, address 10–160, area 2–64, city 2–40), unique label and max 10 |
+| `set_my_avatar(p_path)` | Any authenticated user | `void` | Stores the caller's avatar object key after checking the path is non-empty, ≤ 200 characters, has no `..` segment and starts with `<uid>/` (`INVALID_PATH`); sets `avatar_updated_at` (migration `0014`) |
+| `clear_my_avatar()` | Any authenticated user | `void` | Clears `avatar_path` and updates `avatar_updated_at` (migration `0014`) |
 | `delete_saved_address(p_address_id)` | Customer | `void` | Deletes one owned saved address |
 | `mark_notification_read(p_notification_id)` | Notification owner | `void` | Sets `read_at` on own notification |
 | `mark_all_notifications_read()` | Any authenticated user | `void` | Sets `read_at` on all own unread notifications |
@@ -4316,49 +4460,57 @@ Clients never generate or supply slip or receipt numbers.
 
 ## Appendix C - Test File Inventory
 
-The suite contains **36 test files** (7 under `test/core/`, 29 under `test/features/`) plus the shared fakes file. "Declared cases" counts `test(` / `testWidgets(` declarations statically; the test runner reports **288 passing tests** because some declarations expand into multiple cases. Lines are approximate file lengths.
+The suite contains **43 test files**: 10 under `test/core/`, 32 under `test/features/` across 15 feature folders and `test/brand_assets_test.dart` at the root, plus the shared fakes file. "Declared cases" counts `test(` / `testWidgets(` declarations statically; the runner reports **332 passing tests** because some declarations expand into multiple cases. Lines are approximate file lengths.
 
 | # | Folder | File | Declared cases | Lines |
 |---:|---|---|---:|---:|
-| 1 | addresses | `saved_addresses_test.dart` | 12 | 281 |
-| 2 | admin | `admin_review_test.dart` | 4 | 209 |
-| 3 | auth | `auth_controller_test.dart` | 12 | 193 |
-| 4 | auth | `auth_error_mapper_test.dart` | 4 | 76 |
-| 5 | auth | `auth_screens_test.dart` | 13 | 419 |
-| 6 | auth | `login_error_feedback_test.dart` | 2 | 98 |
-| 7 | auth | `session_isolation_test.dart` | 1 | 104 |
-| 8 | booking | `booking_action_controller_test.dart` | 6 | 126 |
-| 9 | booking | `booking_detail_screen_test.dart` | 11 | 283 |
-| 10 | catalog | `catalog_controller_test.dart` | 3 | 66 |
-| 11 | catalog | `catalog_screen_test.dart` | 6 | 217 |
-| 12 | catalog | `material_detail_test.dart` | 9 | 262 |
-| 13 | collector | `active_jobs_test.dart` | 7 | 173 |
-| 14 | collector | `earnings_test.dart` | 10 | 284 |
-| 15 | collector | `job_detail_controller_test.dart` | 2 | 74 |
-| 16 | collector | `job_detail_test.dart` | 9 | 228 |
-| 17 | collector | `jobs_screen_test.dart` | 9 | 287 |
-| 18 | collector | `weigh_test.dart` | 15 | 451 |
-| 19 | core | `app_router_test.dart` | 11 | 292 |
-| 20 | core | `error_mapper_test.dart` | 3 | 90 |
-| 21 | core | `formatting_test.dart` | 9 | 100 |
-| 22 | core | `recovery_pkce_storage_test.dart` | 3 | 46 |
-| 23 | core | `routing_test.dart` | 17 | 366 |
-| 24 | core | `validators_test.dart` | 7 | 51 |
-| 25 | core | `widgets_semantics_test.dart` | 3 | 50 |
-| 26 | estimate | `estimate_screen_test.dart` | 4 | 166 |
-| 27 | home | `home_screen_test.dart` | 6 | 179 |
-| 28 | notifications | `activity_test.dart` | 12 | 319 |
-| 29 | onboarding | `onboarding_test.dart` | 9 | 226 |
-| 30 | pickups | `pickups_screen_test.dart` | 11 | 393 |
-| 31 | pickups | `receipt_screen_test.dart` | 9 | 279 |
-| 32 | profile | `profile_screen_test.dart` | 10 | 450 |
-| 33 | request | `request_form_controller_test.dart` | 3 | 115 |
-| 34 | request | `request_screen_test.dart` | 5 | 219 |
-| 35 | settings | `settings_test.dart` | 18 | 404 |
-| 36 | support | `support_test.dart` | 11 | 332 |
-| — | fakes | `test/fakes/fake_repositories.dart` (not a test file) | — | 535 |
+| 1 | (root) | `brand_assets_test.dart` | 4 | 81 |
+| 2 | core | `app_router_test.dart` | 11 | 337 |
+| 3 | core | `area_picker_test.dart` | 4 | 216 |
+| 4 | core | `areas_test.dart` | 10 | 96 |
+| 5 | core | `error_mapper_test.dart` | 3 | 96 |
+| 6 | core | `formatting_test.dart` | 9 | 109 |
+| 7 | core | `recovery_pkce_storage_test.dart` | 3 | 61 |
+| 8 | core | `routing_test.dart` | 17 | 386 |
+| 9 | core | `theme_test.dart` | 5 | 97 |
+| 10 | core | `validators_test.dart` | 8 | 78 |
+| 11 | core | `widgets_semantics_test.dart` | 3 | 58 |
+| 12 | addresses | `saved_addresses_test.dart` | 12 | 337 |
+| 13 | admin | `admin_review_test.dart` | 4 | 227 |
+| 14 | auth | `auth_controller_test.dart` | 12 | 231 |
+| 15 | auth | `auth_error_mapper_test.dart` | 4 | 83 |
+| 16 | auth | `auth_screens_test.dart` | 13 | 471 |
+| 17 | auth | `login_error_feedback_test.dart` | 2 | 109 |
+| 18 | auth | `session_isolation_test.dart` | 1 | 116 |
+| 19 | booking | `booking_action_controller_test.dart` | 6 | 145 |
+| 20 | booking | `booking_detail_screen_test.dart` | 11 | 324 |
+| 21 | catalog | `catalog_controller_test.dart` | 3 | 78 |
+| 22 | catalog | `catalog_screen_test.dart` | 7 | 312 |
+| 23 | catalog | `category_meta_test.dart` | 5 | 114 |
+| 24 | catalog | `material_detail_test.dart` | 9 | 295 |
+| 25 | collector | `active_jobs_test.dart` | 7 | 194 |
+| 26 | collector | `earnings_test.dart` | 10 | 325 |
+| 27 | collector | `job_detail_controller_test.dart` | 2 | 85 |
+| 28 | collector | `job_detail_test.dart` | 9 | 264 |
+| 29 | collector | `jobs_screen_test.dart` | 9 | 338 |
+| 30 | collector | `weigh_test.dart` | 15 | 508 |
+| 31 | estimate | `estimate_screen_test.dart` | 4 | 188 |
+| 32 | home | `home_screen_test.dart` | 6 | 202 |
+| 33 | notifications | `activity_test.dart` | 12 | 364 |
+| 34 | onboarding | `onboarding_test.dart` | 9 | 258 |
+| 35 | pickups | `pickups_screen_test.dart` | 11 | 438 |
+| 36 | pickups | `receipt_screen_test.dart` | 9 | 313 |
+| 37 | profile | `avatar_test.dart` | 10 | 310 |
+| 38 | profile | `profile_screen_test.dart` | 10 | 493 |
+| 39 | request | `request_form_controller_test.dart` | 3 | 132 |
+| 40 | request | `request_screen_test.dart` | 5 | 267 |
+| 41 | settings | `settings_test.dart` | 18 | 470 |
+| 42 | support | `help_legal_test.dart` | 4 | 113 |
+| 43 | support | `support_test.dart` | 11 | 373 |
+| — | fakes | `test/fakes/fake_repositories.dart` (not a test file) | — | 638 |
+| — | fakes | `test/fakes/fake_repositories.dart` (not a test file) | — | 638 |
 
-**Result on the current repository:** `flutter test --reporter expanded` exits 0 with `+288: All tests passed!`. Static analysis `flutter analyze` reports no issues, and `dart format --output=none --set-exit-if-changed lib test` exits clean.
+**Result on the current repository (`main`):** `flutter test --reporter expanded` exits 0 with `+332: All tests passed!`. Static analysis `flutter analyze` reports no issues, and `dart format --output=none --set-exit-if-changed lib test` exits clean. At the `v1.1.0` tag the suite was 36 files / 288 tests.
 
 ---
 
@@ -4388,12 +4540,18 @@ The decision log is maintained in `docs/00_MASTER_SPEC.md` §13.4. This summary 
 | 2026-12-21 | Phase 6: release `v1.1.0+2` after passing tests, clean analyze, live audit 9/9, RPC smoke 31/31, E2E 51/51, race test pass and build; Supabase Dashboard email-template/redirect steps remain an operator follow-up | Documents verified evidence and separates what was proven (live API/DB and widget tests) from what still needs an Android device (new-screen screenshots, TalkBack, 200% device pass) |
 | 2026-12-21 | Free-plan auth: make the app link-first (confirmation and recovery links opened on the same phone via `smartkabari://auth-callback`); move 6-digit code fields behind `--dart-define=AUTH_EMAIL_OTP=true`; add `RecoveryAwarePkceStorage` so cold-start recovery links open `/reset-password` | Free projects created on/after 2026-06-03 using the built-in mailer cannot edit auth email templates (locked to link-only defaults) and the built-in mailer only reaches team addresses (max 2/hour). Link-first matches what Supabase actually sends; custom SMTP or a Send Email hook unlocks `{{ .Token }}` templates and real delivery, at which point the flag re-enables code entry |
 | 2026-12-21 | Production prep: branded adaptive and legacy launcher icons (Kraft Ledger moss/paper "SK" slip); optional release signing via git-ignored `android/key.properties` (falls back to debug signing); README/spec free-plan notes | A release APK should not ship with the default Flutter icon or rely on an unconfigured signing step; keeping secrets out of Git preserves the repository's security contract |
+| 2026-12-23 | Keep the Kraft Ledger identity and adopt Kraft Ledger 2.0 anchored to the SmartKabari logo (forest/leaf/lime palette, refreshed shared widgets, logo emblem on Welcome, logo-derived adaptive/legacy launcher icons and Android 12+ splash, generated by `tools/generate_brand_assets.py`); commit the report and redesign plan before implementing | Keeps the established paper-ledger identity while aligning colour and assets with the product logo; a checked-in generator keeps every density reproducible |
+| 2026-12-23 | Profile pictures: private `avatars` bucket (2 MB, jpeg/png/webp), owner-folder Storage RLS, `set_my_avatar`/`clear_my_avatar` RPCs, one-hour signed URLs with initials fallback; client uploads then rolls back the object if the RPC fails | The profile row stores only an object key; Storage RLS and the RPC prefix check prevent pointing at another user's object while keeping metadata writes RPC-only |
+| 2026-12-23 | Expand the catalogue to 78 materials across 10 categories (five new: textile, rubber, battery, organic, construction) with operator-reviewed seed prices; `0015` and the seed never rewrite an existing price | A fuller rate list makes the product useful beyond a demo; append-only pricing preserves the snapshot model and lets operators change rates safely |
+| 2026-12-23 | Replace the 10-area dropdown and 40-character area limit with a searchable 271-area picker in six groups plus typed "Other", 2–64 characters, in UI validators, `0016` and three recreated RPCs | Islamabad addresses rarely fit a 10-area list or 40 characters; the database stores the chosen text with the same length rule everywhere |
+| 2026-12-23 | Home quick actions become six equal tiles in a 2×3 grid (Book a pickup, Rates, Pickups, Saved addresses, Activity, Support) | Gives Activity and Saved addresses equal prominence and keeps the primary action first; matches the redesign plan §4.9 |
+| 2026-12-23 | The redesign and its migrations (`0014`–`0016`) and expanded seed are committed to `main` before live application; the existing `v1.1.0` release and its live evidence stay labelled as such | Keeps the report truthful about what the live project and published APK actually contain while the operator applies the new migrations |
 
 ---
 
 ## Appendix E - Screenshot Index
 
-All 58 PNG files live in `docs/screenshots/` and were captured from the installed **`v1.0.0`** release APK on an Android API 34 emulator against the live Supabase project. They predate the Phase 0–6 screens and additions; new screens are covered by widget tests and the manual checklist in §12.11.
+All 58 PNG files live in `docs/screenshots/` and were captured from the installed **`v1.0.0`** release APK on an Android API 34 emulator against the live Supabase project. They predate the Phase 0–6 screens and additions and the Kraft Ledger 2.0 redesign; those screens are covered by widget tests and the manual checklist in §12.11, and no redesigned screenshots have been captured yet.
 
 | # | File | Screen / state | Theme |
 |---:|---|---|---|
@@ -4480,7 +4638,11 @@ All 58 PNG files live in `docs/screenshots/` and were captured from the installe
 | **Weigh slip / Slip card** | The paper-slip styled card (`WeighSlipCard`) used for receipts and visual specimens in the Dev Gallery |
 | **Weighing** | The collector action of recording `actual_grams` for every booked material on a pickup in `in_progress` status |
 | **Status stamp / StampChip** | The rotated, mono-style status label component that pairs text, icon and colour for booking/account statuses |
-| **Kraft Ledger** | The app's design system: kraft-paper neutrals, ink, moss green primary, ochre accent, rust error, teal weighed, Fraunces/Inter Tight/IBM Plex Mono type |
+| **Kraft Ledger** | The app's design system: kraft-paper neutrals, ink, moss/forest green primary, leaf and lime logo accents, ochre accent, rust error, teal weighed, Fraunces/Inter Tight/IBM Plex Mono type |
+| **Kraft Ledger 2.0** | The post-`v1.1.0` revision of the design system anchored to the SmartKabari logo: forest `#0B4A26`, leaf `#128309`, lime `#78CA10`, refreshed shared widgets and logo-derived brand assets |
+| **Profile picture / avatar** | An optional image stored in the private `avatars` bucket under `<uid>/`; `profiles.avatar_path` holds the object key and the UI shows it through a one-hour signed URL or falls back to initials |
+| **Signed URL** | A short-lived Storage URL minted for an authenticated request (`createSignedUrl(path, 3600)`), used because the `avatars` bucket is private |
+| **Area picker** | The searchable sheet (`showAreaPicker` / `AreaPickerSheet`) listing 271 Islamabad areas in six groups with a typed "Other" entry of 2–64 characters |
 | **RLS (Row Level Security)** | PostgreSQL policies that restrict which rows a signed-in user can select; SmartKabari relies on RLS for all reads |
 | **RPC** | Remote procedure call — here a PostgreSQL function in the `public` schema invoked through Supabase's PostgREST endpoint; the only write path for clients |
 | **`SECURITY DEFINER`** | A function that runs with the privileges of its owner rather than the caller; all business RPCs use it with `set search_path = ''` to prevent search-path hijacking |

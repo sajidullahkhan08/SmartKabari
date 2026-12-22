@@ -52,9 +52,21 @@ Future<void> _fillAddress(
 }) async {
   await tester.enterText(find.byType(TextField).at(0), label);
   await tester.enterText(find.byType(TextField).at(1), line);
-  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  await tester.ensureVisible(find.byType(AppDropdownField));
   await tester.pumpAndSettle();
-  await tester.tap(find.text(area).last);
+  await tester.tap(find.byType(AppDropdownField));
+  await tester.pumpAndSettle();
+  final sheet = find.byType(AreaPickerSheet);
+  await tester.enterText(
+    find.descendant(of: sheet, matching: find.byType(TextField)),
+    area,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find
+        .descendant(of: sheet, matching: find.widgetWithText(ListTile, area))
+        .first,
+  );
   await tester.pumpAndSettle();
 }
 

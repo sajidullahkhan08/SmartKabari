@@ -14,9 +14,12 @@ import '../../../core/widgets/widgets.dart';
 import '../../../domain/enums.dart';
 import '../../../domain/models/booking.dart';
 import '../../../domain/models/material.dart';
+import '../../catalog/presentation/widgets/category_meta.dart'
+    show categoryLabel, curatedPriceStrip;
 import '../../catalog/presentation/widgets/material_row.dart'
     show relativePriceAge;
 import '../../notifications/presentation/notification_bell.dart';
+import '../../profile/application/avatar_controller.dart';
 import '../application/home_controller.dart';
 
 class CustomerHomeScreen extends ConsumerWidget {
@@ -33,9 +36,13 @@ class CustomerHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors =
+        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final profile = ref.watch(currentProfileProvider);
     final materials = ref.watch(homeMaterialsProvider);
     final bookings = ref.watch(homeBookingsProvider);
+    final activeCount =
+        bookings.valueOrNull?.where((booking) => booking.isActive).length ?? 0;
 
     return PaperScaffold(
       child: RefreshIndicator(
@@ -84,134 +91,168 @@ class CustomerHomeScreen extends ConsumerWidget {
               );
             }
             final firstName = user.fullName.trim().split(RegExp(r'\s+')).first;
+            final updatedAt = materials.valueOrNull?.isNotEmpty == true
+                ? materials.valueOrNull!.first.updatedAt
+                : null;
+            final avatarPath = user.avatarPath;
+            final avatarUrl = avatarPath == null
+                ? null
+                : ref.watch(avatarUrlProvider(avatarPath)).valueOrNull;
             return SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: AppTokens.space4),
-                  SectionHeader(
-                    kicker: 'SMARTKABARI',
-                    title: 'Assalam-o-Alaikum, $firstName',
-                    trailing: const NotificationBell(),
-                  ),
-                  const SizedBox(height: AppTokens.space8),
-                  Text(
-                    'Sell your scrap at today\u2019s rates, weighed honestly.',
-                    style: AppTypography.caption.copyWith(
-                      color: (Theme.of(context).extension<KraftColors>() ??
-                              KraftColors.light)
-                          .inkSoft,
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.space24),
-                  SectionHeader(
-                    kicker: 'ACTIVE PICKUP',
-                    title: bookings.valueOrNull
-                                ?.any((booking) => booking.isActive) ==
-                            true
-                        ? 'In progress'
-                        : 'Nothing scheduled',
-                  ),
-                  const SizedBox(height: AppTokens.space8),
-                  _ActivePickup(bookings: bookings, ref: ref),
-                  const SizedBox(height: AppTokens.space24),
-                  const SectionHeader(
-                      kicker: 'SHORTCUTS', title: 'Quick actions'),
                   const SizedBox(height: AppTokens.space8),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: PrimaryButton(
-                          label: 'Estimate value',
-                          icon: Icons.calculate_outlined,
-                          onPressed: () => context.push(AppRoutes.estimate),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ISLAMABAD \u00b7 SCRAP LEDGER',
+                              style: AppTypography.label
+                                  .copyWith(color: colors.moss),
+                            ),
+                            const SizedBox(height: AppTokens.space4),
+                            Text(
+                              'Assalam-o-Alaikum, $firstName',
+                              style:
+                                  AppTypography.h2.copyWith(color: colors.ink),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: AppTokens.space8),
-                      Expanded(
-                        child: SecondaryButton(
-                          label: 'Book a pickup',
-                          icon: Icons.edit_calendar_outlined,
-                          onPressed: () => context.push(AppRoutes.request),
-                        ),
+                      const NotificationBell(),
+                      const SizedBox(width: AppTokens.space4),
+                      ProfileAvatar(
+                        initials: initialsFor(user.fullName),
+                        url: avatarUrl,
+                        size: 48,
+                        semanticLabel: 'Open profile',
+                        onTap: () => context.go(AppRoutes.customerProfile),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppTokens.space8),
-                  Wrap(
-                    spacing: AppTokens.space8,
-                    runSpacing: AppTokens.space8,
+                  const SizedBox(height: AppTokens.space20),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'What\u2019s your scrap worth?',
+                          style: AppTypography.h2.copyWith(color: colors.ink),
+                        ),
+                        const SizedBox(height: AppTokens.space4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              size: 14,
+                              color: colors.inkMuted,
+                            ),
+                            const SizedBox(width: AppTokens.space4),
+                            Expanded(
+                              child: Text(
+                                updatedAt == null
+                                    ? 'Live rates for Islamabad'
+                                    : 'Rates updated ${relativePriceAge(updatedAt)}',
+                                style: AppTypography.caption
+                                    .copyWith(color: colors.inkMuted),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppTokens.space16),
+                        PrimaryButton(
+                          label: 'Estimate value',
+                          icon: Icons.calculate_outlined,
+                          expand: true,
+                          onPressed: () => context.push(AppRoutes.estimate),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppTokens.sectionGap),
+                  const SectionHeader(
+                    kicker: 'QUICK ACTIONS',
+                    title: 'What do you need?',
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  ActionGrid(
+                    columns: 2,
                     children: [
-                      _QuickChip(
+                      ActionTile(
+                        icon: Icons.edit_calendar_outlined,
+                        label: 'Book a pickup',
+                        primary: true,
+                        onTap: () => context.push(AppRoutes.request),
+                      ),
+                      ActionTile(
+                        icon: Icons.sell_outlined,
+                        label: 'Rates',
+                        onTap: () => context.go(AppRoutes.catalog),
+                      ),
+                      ActionTile(
+                        icon: Icons.receipt_long_outlined,
+                        label: 'Pickups',
+                        badge: activeCount > 0 ? '$activeCount' : null,
+                        onTap: () => context.go(AppRoutes.pickups),
+                      ),
+                      ActionTile(
                         icon: Icons.bookmark_border,
                         label: 'Saved addresses',
                         onTap: () => context.push(AppRoutes.customerAddresses),
                       ),
-                      _QuickChip(
-                        icon: Icons.receipt_long_outlined,
-                        label: 'Pickups',
-                        onTap: () => context.go(AppRoutes.pickups),
+                      ActionTile(
+                        icon: Icons.history,
+                        label: 'Activity',
+                        onTap: () => context.push(AppRoutes.activity),
                       ),
-                      _QuickChip(
+                      ActionTile(
                         icon: Icons.support_agent_outlined,
                         label: 'Support',
                         onTap: () => context.push(AppRoutes.support),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppTokens.space24),
+                  const SizedBox(height: AppTokens.sectionGap),
                   SectionHeader(
                     kicker: "TODAY'S RATES",
-                    title: 'What your scrap is worth',
+                    title: 'Live scrap rates',
                     actionLabel: 'See all',
                     onAction: () => context.go(AppRoutes.catalog),
                   ),
-                  const SizedBox(height: AppTokens.space8),
+                  const SizedBox(height: AppTokens.space12),
                   _PriceStrip(materials: materials, ref: ref),
-                  const SizedBox(height: AppTokens.space24),
-                  _RecentReceipt(bookings: bookings),
-                  const SizedBox(height: AppTokens.space24),
+                  const SizedBox(height: AppTokens.sectionGap),
                   const _TrustStrip(),
-                  const SizedBox(height: AppTokens.space32),
+                  const SizedBox(height: AppTokens.sectionGap),
+                  SectionHeader(
+                    kicker: 'ACTIVE PICKUP',
+                    title:
+                        activeCount > 0 ? 'In progress' : 'Nothing scheduled',
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  _ActivePickup(bookings: bookings, ref: ref),
+                  const SizedBox(height: AppTokens.sectionGap),
+                  SectionHeader(
+                    kicker: 'RECENT',
+                    title: 'Latest pickups',
+                    actionLabel: 'See all',
+                    onAction: () => context.go(AppRoutes.pickups),
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                  _RecentReceipt(bookings: bookings),
+                  const SizedBox(height: AppTokens.sectionGap),
                 ],
               ),
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: colors.ink,
-        backgroundColor: colors.paperRaised,
-        minimumSize: const Size(48, 48),
-        side: BorderSide(color: colors.rule),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTokens.radiusSm),
-        ),
-        textStyle: AppTypography.caption.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -225,37 +266,61 @@ class _TrustStrip extends StatelessWidget {
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     const items = [
-      (Icons.calculate_outlined, 'Server-calculated totals'),
-      (Icons.payments_outlined, 'Cash on pickup'),
-      (Icons.verified_user_outlined, 'Admin-approved kabariwalas'),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(AppTokens.space12),
-      decoration: BoxDecoration(
-        color: colors.mossSoft,
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-        border: Border.all(color: colors.rule),
+      (Icons.calculate_outlined, 'Server totals', 'Never typed by hand'),
+      (Icons.payments_outlined, 'Cash on pickup', 'Paid on the spot'),
+      (
+        Icons.verified_user_outlined,
+        'Approved kabariwalas',
+        'Checked by admin'
       ),
-      child: Wrap(
-        spacing: AppTokens.space12,
-        runSpacing: AppTokens.space8,
-        children: [
-          for (final (icon, text) in items)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 18, color: colors.moss),
-                const SizedBox(width: AppTokens.space4),
-                Text(
-                  text,
-                  style: AppTypography.caption.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w600,
+    ];
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.space8,
+        vertical: AppTokens.space16,
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                VerticalDivider(width: 1, color: colors.rule, thickness: 1),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTokens.space4,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(items[i].$1, size: 22, color: colors.moss),
+                      const SizedBox(height: AppTokens.space8),
+                      Text(
+                        items[i].$2,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        items[i].$3,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.caption.copyWith(
+                          color: colors.inkMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-        ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -273,87 +338,81 @@ class _PriceStrip extends StatelessWidget {
     return materials.when(
       loading: () => const Row(
         children: [
-          Expanded(child: SkeletonCard(lines: 2)),
-          SizedBox(width: AppTokens.space8),
-          Expanded(child: SkeletonCard(lines: 2)),
+          Expanded(child: SkeletonCard(lines: 3)),
+          SizedBox(width: AppTokens.space12),
+          Expanded(child: SkeletonCard(lines: 3)),
         ],
       ),
-      error: (error, _) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Expanded(
-            child: InfoNote(
-              text: "We couldn't load today's rates.",
-              icon: Icons.cloud_off,
+      error: (error, _) => AppCard(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Expanded(
+              child: InfoNote(
+                text: "We couldn't load today's rates.",
+                icon: Icons.cloud_off,
+              ),
             ),
-          ),
-          TextButton(
-            onPressed: () => ref.invalidate(homeMaterialsProvider),
-            child: const Text('Retry'),
-          ),
-        ],
+            TextButton(
+              onPressed: () => ref.invalidate(homeMaterialsProvider),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
       ),
       data: (items) {
-        final shown = items.take(4).toList();
+        final shown = curatedPriceStrip(items);
         if (shown.isEmpty) {
           return const InfoNote(
             text: 'No reference prices are available yet.',
             icon: Icons.sell_outlined,
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 96,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: shown.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(width: AppTokens.space8),
-                itemBuilder: (context, index) {
-                  final material = shown[index];
-                  return InkWell(
-                    onTap: () =>
-                        context.push(AppRoutes.materialDetail(material.id)),
-                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                    child: Container(
-                      width: 148,
-                      padding: const EdgeInsets.all(AppTokens.space12),
-                      decoration: BoxDecoration(
-                        color: colors.paperRaised,
-                        border: Border.all(color: colors.rule),
-                        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+        return SizedBox(
+          height: 124,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: shown.length,
+            separatorBuilder: (_, __) =>
+                const SizedBox(width: AppTokens.space12),
+            itemBuilder: (context, index) {
+              final material = shown[index];
+              return SizedBox(
+                width: 152,
+                child: AppCard(
+                  padding: const EdgeInsets.all(AppTokens.cardPadCompact),
+                  onTap: () =>
+                      context.push(AppRoutes.materialDetail(material.id)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      PriceTag(pricePerKgPaisa: material.pricePerKgPaisa),
+                      const Spacer(),
+                      Text(
+                        material.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.bodyStrong
+                            .copyWith(color: colors.ink, fontSize: 14),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              material.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.body
-                                  .copyWith(color: colors.ink),
-                            ),
-                          ),
-                          PriceTag(
-                            pricePerKgPaisa: material.pricePerKgPaisa,
-                          ),
-                        ],
+                      const SizedBox(height: 2),
+                      Text(
+                        categoryLabel(material.category).toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.label.copyWith(
+                          color: colors.inkMuted,
+                          fontSize: 10,
+                          letterSpacing: 0.6,
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppTokens.space8),
-            Text(
-              'Reference rates \u00b7 updated '
-              '${relativePriceAge(shown.first.updatedAt)}',
-              style: AppTypography.caption.copyWith(color: colors.inkMuted),
-            ),
-          ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         );
       },
     );
@@ -385,55 +444,56 @@ class _ActivePickup extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              InkWell(
+              AppCard(
                 onTap: () => context.push(AppRoutes.pickupDetail(booking.id)),
-                borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                child: WeighSlipCard(
-                  slipNo: booking.slipNo,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          StampChip(status: booking.status, compact: true),
-                          const Spacer(),
-                          Flexible(
-                            child: Text(
-                              Dates.formatPickup(
-                                booking.pickupDate,
-                                booking.slot,
-                              ),
-                              textAlign: TextAlign.right,
-                              style: AppTypography.caption
-                                  .copyWith(color: colors.inkSoft),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          booking.slipNo,
+                          style:
+                              AppTypography.money.copyWith(color: colors.ink),
+                        ),
+                        const SizedBox(width: AppTokens.space8),
+                        StampChip(status: booking.status, compact: true),
+                        const Spacer(),
+                        Flexible(
+                          child: Text(
+                            Dates.formatPickup(
+                              booking.pickupDate,
+                              booking.slot,
                             ),
+                            textAlign: TextAlign.right,
+                            style: AppTypography.caption
+                                .copyWith(color: colors.inkSoft),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppTokens.space8),
-                      Text(
-                        '${booking.items.length} materials \u00b7 ${booking.area}',
-                        style:
-                            AppTypography.body.copyWith(color: colors.inkSoft),
-                      ),
-                      const SizedBox(height: AppTokens.space8),
-                      Row(
-                        children: [
-                          Text('Estimated',
-                              style: AppTypography.body
-                                  .copyWith(color: colors.inkSoft)),
-                          const Spacer(),
-                          MoneyText(
-                            paisa: booking.estimatedTotalPaisa,
-                            style: MoneyStyle.mono,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTokens.space12),
+                    Text(
+                      '${booking.items.length} materials \u00b7 ${booking.area}',
+                      style: AppTypography.body.copyWith(color: colors.inkSoft),
+                    ),
+                    const SizedBox(height: AppTokens.space8),
+                    Row(
+                      children: [
+                        Text('Estimated',
+                            style: AppTypography.label
+                                .copyWith(color: colors.inkSoft)),
+                        const Spacer(),
+                        MoneyText(
+                          paisa: booking.estimatedTotalPaisa,
+                          style: MoneyStyle.mono,
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: AppTokens.space8),
+              const SizedBox(height: AppTokens.space12),
               StatusBanner(
                 tone: booking.status == BookingStatus.weighed
                     ? BannerTone.warning
@@ -459,66 +519,80 @@ class _RecentReceipt extends StatelessWidget {
             ?.where((booking) => booking.status == BookingStatus.completed)
             .toList() ??
         const <Booking>[];
-    if (completed.isEmpty) return const SizedBox.shrink();
-    final latest = completed.first;
     final colors =
         Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionHeader(kicker: 'RECENT RECEIPT', title: 'Last payout'),
-        const SizedBox(height: AppTokens.space8),
-        Container(
-          padding: const EdgeInsets.all(AppTokens.space12),
-          decoration: BoxDecoration(
-            color: colors.paperRaised,
-            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-            border: Border.all(color: colors.rule),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.receipt_long_outlined, color: colors.moss),
-              const SizedBox(width: AppTokens.space12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      latest.slipNo,
-                      style:
-                          AppTypography.bodyStrong.copyWith(color: colors.ink),
-                    ),
-                    Text(
-                      Dates.formatPickup(latest.pickupDate, latest.slot),
-                      style:
-                          AppTypography.caption.copyWith(color: colors.inkSoft),
-                    ),
-                  ],
-                ),
+    if (completed.isEmpty) {
+      return AppCard(
+        child: Row(
+          children: [
+            Icon(Icons.receipt_long_outlined, color: colors.inkMuted),
+            const SizedBox(width: AppTokens.space12),
+            Expanded(
+              child: Text(
+                'Your completed pickups and receipts will show up here.',
+                style: AppTypography.body.copyWith(color: colors.inkSoft),
               ),
-              const SizedBox(width: AppTokens.space8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  MoneyText(
-                    paisa: latest.finalTotalPaisa ?? latest.estimatedTotalPaisa,
-                    style: MoneyStyle.mono,
-                  ),
-                  TextButton(
-                    onPressed: () => context.push(AppRoutes.receipt(latest.id)),
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.moss,
-                      minimumSize: const Size(48, 40),
-                      padding: EdgeInsets.zero,
-                    ),
-                    child: const Text('View receipt'),
-                  ),
-                ],
+            ),
+          ],
+        ),
+      );
+    }
+    final latest = completed.first;
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.mossSoft,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.receipt_long_outlined,
+              size: 20,
+              color: colors.moss,
+            ),
+          ),
+          const SizedBox(width: AppTokens.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  latest.slipNo,
+                  style: AppTypography.bodyStrong.copyWith(color: colors.ink),
+                ),
+                Text(
+                  Dates.formatPickup(latest.pickupDate, latest.slot),
+                  style: AppTypography.caption.copyWith(color: colors.inkSoft),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppTokens.space8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              MoneyText(
+                paisa: latest.finalTotalPaisa ?? latest.estimatedTotalPaisa,
+                style: MoneyStyle.mono,
+              ),
+              TextButton(
+                onPressed: () => context.push(AppRoutes.receipt(latest.id)),
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.moss,
+                  minimumSize: const Size(48, 36),
+                  padding: EdgeInsets.zero,
+                  textStyle: AppTypography.caption
+                      .copyWith(fontWeight: FontWeight.w600),
+                ),
+                child: const Text('View receipt'),
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

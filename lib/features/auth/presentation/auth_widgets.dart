@@ -8,6 +8,58 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/widgets.dart';
 
+/// Shared shell for every auth screen: centred brand wordmark, centred serif
+/// title + one-line subtitle, then the screen's content (usually a single
+/// [AppCard] holding the form) and an optional footer link area.
+class AuthScaffold extends StatelessWidget {
+  const AuthScaffold({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.children,
+    this.footer = const [],
+    this.showWordmark = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+  final List<Widget> footer;
+  final bool showWordmark;
+
+  @override
+  Widget build(BuildContext context) {
+    return PaperScaffold(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: AppTokens.space24, bottom: 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showWordmark) ...[
+              const Center(child: BrandMark.wordmark(size: 76)),
+              const SizedBox(height: AppTokens.space24),
+            ],
+            PageHeader(
+              title: title,
+              subtitle: subtitle,
+              center: true,
+              bottomGap: AppTokens.space24,
+            ),
+            ...children,
+            if (footer.isNotEmpty) ...[
+              const SizedBox(height: AppTokens.space12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: footer,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Green confirmation banner used when an email has been verified or a
 /// recovery/verification step has completed.
 class VerifiedBanner extends StatelessWidget {

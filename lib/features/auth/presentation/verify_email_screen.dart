@@ -5,9 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/error/app_failure.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/validators/validators.dart';
 import '../../../core/widgets/widgets.dart';
 import 'auth_widgets.dart';
@@ -130,111 +128,101 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors =
-        Theme.of(context).extension<KraftColors>() ?? KraftColors.light;
     final hasEmail = widget.email.trim().isNotEmpty;
     final otpEnabled = ref.watch(emailOtpEnabledProvider);
 
-    return PaperScaffold(
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        children: [
-          Icon(Icons.mark_email_read_outlined, size: 44, color: colors.moss),
-          const SizedBox(height: AppTokens.space16),
-          Text(
-            'Check your inbox',
-            style: AppTypography.h1.copyWith(color: colors.ink),
-          ),
-          const SizedBox(height: AppTokens.space8),
-          Text(
-            otpEnabled
-                ? (hasEmail
-                    ? 'We sent a 6-digit verification code to $_email.'
-                    : 'Enter your email address to verify your account.')
-                : (hasEmail
-                    ? 'We sent a confirmation link to $_email. Open it on this phone to verify your email and sign in.'
-                    : 'Enter your email address to resend the confirmation link.'),
-            style: AppTypography.body.copyWith(color: colors.inkSoft),
-          ),
-          const SizedBox(height: AppTokens.space24),
-          if (!hasEmail) ...[
-            AppTextField(
-              label: 'Email',
-              controller: _emailController,
-              error: _emailError,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.email],
-            ),
-            const SizedBox(height: AppTokens.space12),
-          ],
-          if (otpEnabled) ...[
-            AppTextField(
-              label: '6-digit code',
-              controller: _codeController,
-              error: _codeError,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              helper: 'Type the code from the email. It expires soon.',
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.oneTimeCode],
-            ),
-            if (_formError != null) ...[
-              const SizedBox(height: AppTokens.space12),
-              AuthErrorBanner(message: _formError!),
+    return AuthScaffold(
+      title: 'Check your inbox',
+      subtitle: otpEnabled
+          ? (hasEmail
+              ? 'We sent a 6-digit verification code to $_email.'
+              : 'Enter your email address to verify your account.')
+          : (hasEmail
+              ? 'We sent a confirmation link to $_email. Open it on this phone to verify your email and sign in.'
+              : 'Enter your email address to resend the confirmation link.'),
+      footer: [
+        TextButton(
+          onPressed: (_verifying || _checking)
+              ? null
+              : () => context.go(AppRoutes.login),
+          child: const Text('Back to sign in'),
+        ),
+      ],
+      children: [
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!hasEmail) ...[
+                AppTextField(
+                  label: 'Email',
+                  controller: _emailController,
+                  error: _emailError,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                ),
+                const SizedBox(height: AppTokens.space16),
+              ],
+              if (otpEnabled) ...[
+                AppTextField(
+                  label: '6-digit code',
+                  controller: _codeController,
+                  error: _codeError,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  helper: 'Type the code from the email. It expires soon.',
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                ),
+                if (_formError != null) ...[
+                  const SizedBox(height: AppTokens.space12),
+                  AuthErrorBanner(message: _formError!),
+                ],
+                const SizedBox(height: AppTokens.space20),
+                PrimaryButton(
+                  label: 'Verify email',
+                  expand: true,
+                  loading: _verifying,
+                  onPressed: _verifying ? null : _verify,
+                ),
+                const SizedBox(height: AppTokens.space12),
+                ResendCodeButton(onResend: _resend),
+              ] else ...[
+                if (_infoMessage != null) ...[
+                  VerifiedBanner(
+                    title: 'Still waiting for the link',
+                    message: _infoMessage,
+                  ),
+                  const SizedBox(height: AppTokens.space12),
+                ],
+                if (_formError != null) ...[
+                  AuthErrorBanner(message: _formError!),
+                  const SizedBox(height: AppTokens.space12),
+                ],
+                PrimaryButton(
+                  label: "I've opened the link",
+                  expand: true,
+                  loading: _checking,
+                  onPressed: _checking ? null : _checkLinkOpened,
+                ),
+                const SizedBox(height: AppTokens.space12),
+                ResendCodeButton(
+                  onResend: _resend,
+                  label: 'Resend email',
+                  successMessage:
+                      'A new confirmation email is on its way. Check your inbox.',
+                ),
+              ],
             ],
-            const SizedBox(height: AppTokens.space24),
-            PrimaryButton(
-              label: 'Verify email',
-              loading: _verifying,
-              onPressed: _verifying ? null : _verify,
-            ),
-            const SizedBox(height: AppTokens.space12),
-            ResendCodeButton(onResend: _resend),
-            const SizedBox(height: AppTokens.space16),
-            const InfoNote(
-              text:
-                  'You can also open the verification link on this phone; it returns to SmartKabari and signs you in.',
-            ),
-          ] else ...[
-            if (_infoMessage != null) ...[
-              VerifiedBanner(
-                title: 'Still waiting for the link',
-                message: _infoMessage,
-              ),
-              const SizedBox(height: AppTokens.space12),
-            ],
-            if (_formError != null) ...[
-              AuthErrorBanner(message: _formError!),
-              const SizedBox(height: AppTokens.space12),
-            ],
-            PrimaryButton(
-              label: "I've opened the link",
-              loading: _checking,
-              onPressed: _checking ? null : _checkLinkOpened,
-            ),
-            const SizedBox(height: AppTokens.space12),
-            ResendCodeButton(
-              onResend: _resend,
-              label: 'Resend email',
-              successMessage:
-                  'A new confirmation email is on its way. Check your inbox.',
-            ),
-            const SizedBox(height: AppTokens.space16),
-            const InfoNote(
-              text:
-                  'Open the link in the email on this phone. It returns to SmartKabari and finishes signing you in. Keep the email handy in case the link expires.',
-            ),
-          ],
-          const SizedBox(height: AppTokens.space16),
-          TextButton(
-            onPressed: (_verifying || _checking)
-                ? null
-                : () => context.go(AppRoutes.login),
-            child: const Text('Back to sign in'),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: AppTokens.space16),
+        const InfoNote(
+          text:
+              'Open the link in the email on this phone. It returns to SmartKabari and finishes signing you in. Keep the email handy in case the link expires.',
+        ),
+      ],
     );
   }
 }
