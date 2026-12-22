@@ -3,7 +3,7 @@
 -- Mirrors migrations 0010 and 0015: the 8 original materials plus the
 -- expanded catalogue across 10 categories (78 active materials).
 insert into public.materials
-  (slug, name, category, description, sort_order)
+  (slug, name, category, description, sort_order, is_active)
 values
   ('newspaper', 'Newspaper', 'paper',
    'Dry newspapers and magazines, tied in bundles.', 101, true),
