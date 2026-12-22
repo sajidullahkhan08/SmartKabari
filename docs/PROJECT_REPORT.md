@@ -10,11 +10,11 @@
 | **Semester** | FALL 2026 |
 | **Due Date** | 21-12-2026 |
 | **Project** | SmartKabari — Android application for transparent household and shop scrap pickups |
-| **Version documented** | `v1.1.0+2` (release tag `v1.1.0`, versionName `1.1.0`, versionCode `2`) |
-| **Revision** | `v1.1.0` plus the post-release **Kraft Ledger 2.0** UI redesign and feature expansion on `main` (migrations `0014`–`0016` included in the repository but **not yet applied** to the live Supabase project) |
+| **Version documented** | `v1.2.0+3` (release tag `v1.2.0`, versionName `1.2.0`, versionCode `3`) |
+| **Revision** | `v1.2.0` — the `v1.1.0` release plus the **Kraft Ledger 2.0** UI redesign and feature expansion; migrations `0014`–`0016`, the expanded 78-material seed and the 10-check audit were applied/run on the live Supabase project by the operator on 23 December 2026 |
 | **Report date** | 23 December 2026 |
 | **Repository** | `https://github.com/sajidullahkhan08/SmartKabari` |
-| **Release** | `https://github.com/sajidullahkhan08/SmartKabari/releases/tag/v1.1.0` |
+| **Release** | `https://github.com/sajidullahkhan08/SmartKabari/releases/tag/v1.2.0` |
 | **Stack** | Flutter · Dart · Riverpod · go_router · Supabase (PostgreSQL, Auth, Realtime, PostgREST) |
 
 ### Group Members
@@ -25,7 +25,7 @@
 | **4968-FOC/BSCS/F23-B** | **Muhammad Nouman Rana** | Customer path — catalogue, material detail, estimate, request pickup, pickups history, receipt, profile |
 | **4980-FOC/BSCS/F23-B** | **Hasnain Ahmed** | Collector (kabariwala) workspace — open jobs, atomic accept, active jobs, trip start, weighing, earnings, profile |
 
-> This report is written against the actual repository state on `main` — the `v1.1.0` release commit `07b7925`, followed by the Kraft Ledger 2.0 redesign at commit `4d73fe8` — with migrations `0014`–`0016` in the repository. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains. Live verification evidence (security audit, RPC smoke, end-to-end matrix and admin probes) was gathered against the live project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded seed are pending operator application (§15.2, §16.3).
+> This report is written against the actual repository state on `main` — the `v1.2.0` release (tag `v1.2.0`), which contains the `v1.1.0` release commit `07b7925` and the Kraft Ledger 2.0 redesign at commit `4d73fe8` — with all 16 migrations in the repository. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains. Live verification evidence (security audit, RPC smoke, end-to-end matrix and admin probes) was gathered against the live project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016`, the expanded seed and the updated 10-check audit were applied/run on the live project by the operator on 23 December 2026 (operator-reported; the audit output is not archived in the repository and the live API suites have not been re-run against the expanded schema) (§15.2, §16.3).
 
 ---
 
@@ -39,7 +39,7 @@ The system is built as a Flutter application talking directly to Supabase. There
 
 The delivered `v1.1.0` release covers the complete two-role pickup loop plus a hidden admin review console, in-app notifications, saved addresses, support and account-deletion workflows, onboarding, local settings, help and legal pages, offline awareness, and a free-plan-compatible link-first authentication flow. It is backed by 13 SQL migrations, 288 passing automated tests across 36 test files, a clean `flutter analyze`, a 9/9 security audit, a 31/31 RPC smoke suite, a 51/51 end-to-end matrix, a concurrency race test, 32/32 admin authorisation probes, and a signed release APK (`SmartKabari-v1.1.0.apk`).
 
-After `v1.1.0`, the app received a **Kraft Ledger 2.0** redesign: a logo-anchored palette (forest, leaf and lime) with logo-derived brand assets, launcher icons and an Android 12+ splash; a refreshed library of shared widgets and restyled screens; profile pictures stored in a private Storage bucket and read through one-hour signed URLs; an expanded catalogue of 78 materials across 10 categories with safety guidance; and a searchable picker of 271 Islamabad areas with typed "Other" entry limited to 2–64 characters. The redesign is backed by three new migrations (16 SQL migrations in total) and brings the automated suite to 332 passing tests across 43 test files; those three migrations and the expanded seed still need to be applied to the live project.
+After `v1.1.0`, the app received a **Kraft Ledger 2.0** redesign: a logo-anchored palette (forest, leaf and lime) with logo-derived brand assets, launcher icons and an Android 12+ splash; a refreshed library of shared widgets and restyled screens; profile pictures stored in a private Storage bucket and read through one-hour signed URLs; an expanded catalogue of 78 materials across 10 categories with safety guidance; and a searchable picker of 271 Islamabad areas with typed "Other" entry limited to 2–64 characters. The redesign is backed by three new migrations (16 SQL migrations in total) and brings the automated suite to 332 passing tests across 43 test files. The three migrations, the expanded seed and the updated 10-check audit were applied/run on the live project by the operator on 23 December 2026, and the work is published as release `v1.2.0` (`SmartKabari-v1.2.0.apk`, version `1.2.0+3`).
 
 ---
 
@@ -195,7 +195,7 @@ After `v1.1.0`, the app received a **Kraft Ledger 2.0** redesign: a logo-anchore
   - [15.6 Running the App](#156-running-the-app)
   - [15.7 Release Signing](#157-release-signing)
   - [15.8 Building the Release APK](#158-building-the-release-apk)
-  - [15.9 Release Artifact — v1.1.0](#159-release-artifact---v110)
+  - [15.9 Release Artifact — v1.2.0](#159-release-artifact---v120-current)
   - [15.10 Earlier Release — v1.0.0](#1510-earlier-release---v100)
   - [15.11 GitHub Release](#1511-github-release)
   - [15.12 Demo Accounts and Operator Tasks](#1512-demo-accounts-and-operator-tasks)
@@ -371,10 +371,10 @@ These are the v1 success criteria from the master specification, with the eviden
 | S2 | Totals match a hand calculation to the paisa | Unit tests for `Pricing.lineTotalPaisa`; SQL tests; live E2E total checks |
 | S3 | Two simultaneous accepts produce exactly one winner | Race test: one HTTP 204 winner, one HTTP 400 `BOOKING_ALREADY_TAKEN`, exactly one stored collector |
 | S4 | Customer B cannot read customer A's bookings through the API | 51/51 matrix includes cross-user isolation; RLS policies on every table |
-| S5 | No write grants to `anon` or `authenticated` on business tables | `security_audit.sql` now runs 10 checks; the live run on 21 December 2026 passed 9/9 against migrations through `0013` (the added avatar-bucket check in `0014` has not yet been run live) |
+| S5 | No write grants to `anon` or `authenticated` on business tables | `security_audit.sql` now runs 10 checks; the live run on 21 December 2026 passed 9/9 against migrations through `0013` (the 10-check script was run on the live project after `0014`–`0016` were applied on 23 December 2026, operator-reported) |
 | S6 | `flutter analyze` clean and `flutter test` green | `dart format` clean, analyzer reports no issues, 332 tests pass across 43 files on `main` (288 across 36 files at the `v1.1.0` tag) |
 | S7 | Design system applied; no hardcoded colours in feature screens | Kraft Ledger 2.0 tokens in `lib/core/theme/` and shared widgets, with palette and contrast assertions in `test/core/theme_test.dart` |
-| S8 | APK builds | Signed release APK built for `v1.1.0` and attached to the GitHub release |
+| S8 | APK builds | Signed release APKs built for `v1.1.0` and `v1.2.0` and attached to the GitHub releases |
 
 ---
 
@@ -1627,7 +1627,7 @@ Streams respect RLS. If a socket drops, the last value stays on screen and pull-
 
 ### 7.13 Migrations
 
-Sixteen migrations exist in filename order. Migrations `0001`–`0013` are applied to the live project (the `v1.1.0` state); `0014`–`0016` are committed in the repository and still pending operator application. Later migrations are strictly fix-forward; merged migrations are never edited.
+Sixteen migrations exist in filename order. Migrations `0001`–`0013` were applied during the `v1.1.0` cycle, and `0014`–`0016` were applied on top of them by the operator on 23 December 2026 (operator-reported). Later migrations are strictly fix-forward; merged migrations are never edited.
 
 | File | Lines | Contents |
 |---|---|---|
@@ -1718,7 +1718,7 @@ Prices are plausible, operator-reviewed demo values, not a market feed; the UI l
 9. Saved addresses, notifications and support requests have RLS enabled.
 10. The private `avatars` bucket exists (not public, 2 MB limit, jpeg/png/webp) and the `storage.objects` policies for it are present.
 
-The live audit run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed. The updated ten-check script has not yet been run against the live project because `0014`–`0016` are still pending application.
+The live audit run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed. The updated ten-check script was run against the live project by the operator after `0014`–`0016` and the expanded seed were applied on 23 December 2026; the output is not archived in the repository.
 
 ---
 
@@ -3384,7 +3384,7 @@ SmartKabari uses a layered verification approach suited to a serverless architec
 
 There is no on-device automated E2E suite in the repository (no `integration_test` package) and no screenshot/golden tests; device verification was manual and visual evidence is stored as PNGs. This is stated as a gap with a manual checklist in §12.11.
 
-**Live-evidence caveat.** The live layers in the table (security audit, RPC smoke, end-to-end matrix, concurrency race and admin probes) were executed against the hosted project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded 78-material seed are committed in the repository but **not yet applied** to the live project; the avatar RPCs and bucket policies, the widened area limits and the expanded catalogue have therefore been verified by the automated suite and static review only, not live.
+**Live-evidence caveat.** The live layers in the table (security audit, RPC smoke, end-to-end matrix, concurrency race and admin probes) were executed against the hosted project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016`, the expanded 78-material seed and the 10-check audit were applied/run on the live project by the operator on 23 December 2026 (operator-reported; output not archived). The live suites in this table have not been re-run against the expanded schema, so the avatar RPCs and bucket policies, the widened area limits and the expanded catalogue rest on the automated suite, static review and the operator run.
 
 ### 12.2 Automated Test Inventory
 
@@ -3469,7 +3469,7 @@ Because they implement the same interfaces the real repositories implement, a co
 
 ### 12.5 Database Security Audit
 
-`supabase/tests/security_audit.sql` (105 lines) is a single SQL script run in the Supabase SQL editor after migrations. It returns check rows that must all pass. The script now has **10 checks** (updated for `0014`–`0016`); the live run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed, because `0014`–`0016` have not yet been applied:
+`supabase/tests/security_audit.sql` (105 lines) is a single SQL script run in the Supabase SQL editor after migrations. It returns check rows that must all pass. The script now has **10 checks** (updated for `0014`–`0016`). The recorded live run on 21 December 2026 passed **9/9** against migrations through `0013` and the eight-material seed (before `0014`–`0016` were applied); the 10-check script was run against the live project by the operator after applying them on 23 December 2026 (operator-reported; output not archived in the repository):
 
 | # | Check | Expected |
 |---|---|---|
@@ -3495,7 +3495,7 @@ Two scripted HTTP/SQL verification passes drove the live Supabase project (proje
 | RPC smoke | **31/31 pass** | Every RPC's happy path and principal error paths: `create_booking` (valid, invalid date/slot/quantity, missing price), `list_open_jobs`/`get_open_job` (active vs pending collector, own-booking exclusion, PII absence), `accept_booking` (success, replay `BOOKING_ALREADY_TAKEN`, pending `COLLECTOR_NOT_ACTIVE`), `start_booking`, `submit_weights` (server total, exact-set violations, range violations, replay), `confirm_booking` (success, replay, non-customer), `cancel_booking`, `update_my_profile`, admin RPCs, saved addresses, notifications, support and deletion |
 | End-to-end matrix | **51/51 pass** | Full two-user journeys and isolation: sign-in as each demo user, cross-user read attempts returning empty/denied (customer B cannot read customer A's bookings, items, transactions, notifications or addresses), price snapshot unchanged after a rate insert, triggers producing the expected notification rows, Realtime publication probe, support/delete request lifecycle, admin decisions reflected in profile status |
 
-These passes were run on 21 December 2026 against the live project at `v1.1.0` (migrations through `0013`, eight-material seed); the avatar, widened-area and expanded-catalogue paths added in `0014`–`0016` are not yet covered by them. The results are recorded in the project's verification records and summarised in the README. They are reproducible manually against the live project with the demo accounts; the test requests create real rows, which is why verification runs use dedicated probe bookings and clean them up afterwards.
+These passes were run on 21 December 2026 against the live project at `v1.1.0` (migrations through `0013`, eight-material seed); the avatar, widened-area and expanded-catalogue paths added in `0014`–`0016` are not yet covered by them, even though those migrations, the expanded seed and the 10-check audit have since been applied/run on the live project by the operator (23 December 2026). The results are recorded in the project's verification records and summarised in the README. They are reproducible manually against the live project with the demo accounts; the test requests create real rows, which is why verification runs use dedicated probe bookings and clean them up afterwards.
 
 ### 12.7 Concurrency Test
 
@@ -3560,15 +3560,15 @@ The earlier `v1.0.0` APK was 55,777,067 bytes with SHA-256 `CDD87777ECE4247A4180
 
 **Known gaps**
 
-1. No device-level pass of the `v1.1.0` APK or of the post-`v1.1.0` Kraft Ledger 2.0 redesign yet (layout, deep links, keyboard, TalkBack on new screens, picker usability, avatar upload).
+1. No device-level pass of the `v1.1.0` APK or of the `v1.2.0` release (Kraft Ledger 2.0 redesign) yet (layout, deep links, keyboard, TalkBack on new screens, picker usability, avatar upload).
 2. No screenshots for v1.1.0 or redesigned screens; Appendix E documents the v1.0.0 captures only.
 3. No automated on-device E2E or golden tests in the repo; live verification is scripted outside the repo and summarised.
 4. Supabase Dashboard follow-ups are not code and cannot be verified from Git: Redirect URL `smartkabari://auth-callback` and a non-localhost Site URL in Auth URL configuration; custom SMTP or Send Email hook for delivery to users outside the Supabase team; if custom SMTP is configured, optionally update templates with `{{ .Token }}` and build with `AUTH_EMAIL_OTP=true`.
 5. In-app alert switches store preferences only; there is no push infrastructure to verify.
 6. Admin support queue exists only as RPCs; no UI to verify.
-7. Migrations `0014`–`0016` and the expanded 78-material seed are in the repository but not yet applied to the live project; the updated 10-check audit script and the avatar, catalogue and area paths have not been run live.
+7. Migrations `0014`–`0016`, the expanded 78-material seed and the 10-check audit were applied/run on the live project by the operator on 23 December 2026 (operator-reported; output not archived in the repository). The `v1.1.0` live API suites (RPC smoke, end-to-end matrix, admin probes) have not been re-run against the expanded schema.
 
-**Manual checklist for the v1.1.0 device pass**
+**Manual checklist for the v1.2.0 device pass**
 
 | Step | Expected result |
 |---|---|
@@ -4159,7 +4159,31 @@ For Google Play, build an app bundle instead: `flutter build appbundle --release
 
 The build embeds `com.smartkabari.mobile`, the `INTERNET` permission, the `smartkabari://auth-callback` intent filter and the branded launcher icons. `/dev/gallery` is compiled in only when `kDebugMode` is true, and `AUTH_EMAIL_OTP` defaults to false unless explicitly set.
 
-### 15.9 Release Artifact - v1.1.0
+### 15.9 Release Artifact - v1.2.0 (current)
+
+| Field | Value |
+|---|---|
+| Version | `1.2.0+3` — versionName `1.2.0`, versionCode `3` |
+| Tag / commit | `v1.2.0` on `main` (the release commit tagged `v1.2.0`) |
+| Build host | Windows, Flutter 3.50.2 / Dart 3.14.2, no Android device attached |
+| Output path in workspace | `build/app/outputs/flutter-apk/app-release.apk` |
+| Published asset | `SmartKabari-v1.2.0.apk` on GitHub Releases |
+| Size | 60,876,202 bytes (58.1 MiB) |
+| SHA-256 | `41EADAACB50109674274FEC2A12A6135E0B572279C0B6B13B369E065E6704F7B` |
+| Package | `com.smartkabari.mobile` |
+| SDK | minSdk 24, targetSdk 36, compileSdk 36 |
+| Launchable activity | `com.smartkabari.smartkabari.MainActivity` |
+| Permissions | `android.permission.INTERNET` |
+| Signer | `CN=SmartKabari, OU=Mobile, O=SmartKabari, L=Islamabad, C=PK` |
+| Certificate SHA-256 | `48b93f7ddf8b574cee04b6a7ffe5d0c7d06dfa2ac36c9e6e6df97d7035eaac97` |
+| Deep link | `smartkabari://auth-callback` |
+| Contents | Kraft Ledger 2.0 redesign, profile pictures, 78-material / 10-category catalogue, 271-area picker (migrations `0014`–`0016`) |
+| Pre-release checks on this commit | Format clean; `flutter analyze` no issues; 332 tests pass across 43 files; signed release build from `main` |
+| Live project state | Migrations `0001`–`0016` and the 78-material seed applied; 10-check audit run on 23 December 2026 (operator-reported) |
+
+**Device status:** the `v1.2.0` APK has **not** been installed on an emulator or phone yet; the manual on-device checklist is in §12.11.
+
+#### Earlier artifact - v1.1.0
 
 | Field | Value |
 |---|---|
@@ -4198,11 +4222,11 @@ The `v1.0.0` APK is the source of the visual evidence in Chapter 8 and Appendix 
 ### 15.11 GitHub Release
 
 - Repository: `https://github.com/sajidullahkhan08/SmartKabari`
-- Latest release: `https://github.com/sajidullahkhan08/SmartKabari/releases/tag/v1.1.0`, titled **SmartKabari v1.1.0**, marked **Latest**, with `SmartKabari-v1.1.0.apk` attached.
-- Earlier tag/release: `v1.0.0`.
-- The default branch is `main`, protected by the CI workflow. Tags `v0.1.0-foundation`, `v1.0.0` and `v1.1.0` exist on the remote; the local branch `part-a/foundation-fix` also exists on the remote at the foundation-era docs commit.
+- Latest release: `https://github.com/sajidullahkhan08/SmartKabari/releases/tag/v1.2.0`, titled **SmartKabari v1.2.0**, marked **Latest**, with `SmartKabari-v1.2.0.apk` attached.
+- Earlier tag/releases: `v1.1.0` (with `SmartKabari-v1.1.0.apk`) and `v1.0.0`.
+- The default branch is `main`, protected by the CI workflow. Tags `v0.1.0-foundation`, `v1.0.0`, `v1.1.0` and `v1.2.0` exist on the remote; the local branch `part-a/foundation-fix` also exists on the remote at the foundation-era docs commit.
 
-Release notes for `v1.1.0` summarise the auth changes, admin console, migration `0013`, customer/collector/shared additions, verification evidence and the two pending items (dashboard settings and the new-screen device pass) — see §13.4 and the master specification's release notes.
+Release notes for `v1.1.0` summarise the auth changes, admin console, migration `0013`, customer/collector/shared additions, verification evidence and the two pending items (dashboard settings and the new-screen device pass) — see §13.4 and the master specification's release notes. Release notes for `v1.2.0` summarise the Kraft Ledger 2.0 redesign, profile pictures, the 78-material catalogue, the 271-area picker, migrations `0014`–`0016`, the 332-test suite, the operator-applied migrations and the APK facts.
 
 ### 15.12 Demo Accounts and Operator Tasks
 
@@ -4256,8 +4280,8 @@ The report states limitations plainly so that what is delivered can be judged se
 | Push notifications | No FCM/APNs integration. Notifications are in-app only and appear when the user opens the app or when the feed is streamed | Users are not alerted while the app is closed; Profile alert switches store preferences only and the UI says so |
 | Email delivery on Free plan | Built-in mailer reaches only team addresses and locks link-only templates; dashboard redirect/SMTP steps are not code | Outside users cannot complete verification/recovery until an operator completes those dashboard steps |
 | Admin support tooling | Admin RPCs for listing and updating support tickets exist, but no admin screen ships | Operators handle tickets through the API/SQL; end users can still submit and track them in-app |
-| Device verification of `v1.1.0` and the redesign | New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review), profile/collector additions and the Kraft Ledger 2.0 redesign (logo palette and widgets, area picker, expanded catalogue, profile pictures, launcher icon and splash) have widget tests and static review but no on-device pass yet | Real-device layout, keyboard, deep-link exchange, TalkBack, picker usability and avatar upload are unconfirmed until §12.11 is executed |
-| Live database vs repository | Migrations `0014`–`0016` and the expanded 78-material seed are committed but not applied to the live project, which remains at `v1.1.0` (migrations through `0013`, 8 materials) | Avatar upload/removal and areas over 40 characters fail against the live schema until an operator applies the migrations; the 70 additional materials and the new Storage bucket are absent there |
+| Device verification of `v1.1.0` and `v1.2.0` | New screens (Welcome, Walkthrough, Verify email, Forgot/Reset password, Activity, Saved addresses, Support, Help, Legal, Admin review), profile/collector additions and the Kraft Ledger 2.0 redesign (logo palette and widgets, area picker, expanded catalogue, profile pictures, launcher icon and splash) have widget tests and static review but no on-device pass yet | Real-device layout, keyboard, deep-link exchange, TalkBack, picker usability and avatar upload are unconfirmed until §12.11 is executed |
+| Live database vs repository | Migrations `0014`–`0016` and the expanded 78-material seed were applied to the live project by the operator on 23 December 2026 (operator-reported; audit output not archived), but the scripted live suites (RPC smoke, end-to-end matrix, admin probes) still date from the `v1.1.0` schema | The expanded schema has not been re-exercised by the scripted live suites and the 10-check audit result is not stored in the repository; the avatar, catalogue and area paths rest on the automated suite, static review and the operator run |
 | Offline writes | No offline queue; reads stay visible and show a banner, but writes fail with a retryable message | Users must retry a request/confirm/cancel after connectivity returns; intentional for cash transactions |
 | Automated on-device E2E | Live verification scripts are not stored in the repository, and there are no golden/integration tests | Reproducing live verification requires operator credentials and manual script setup |
 | Localisation | English only; no Urdu or RTL | Reduced accessibility for Urdu-first users |
@@ -4278,11 +4302,11 @@ The report states limitations plainly so that what is delivered can be judged se
 | Admin support tickets | Admin tooling anticipated | RPCs only, no UI | Phases 1–3 focused on the user-facing support and deletion flows; admin UI deferred |
 | Estimate draft persistence | Part B guide said "do not persist estimate drafts" | Drafts persist locally (`sk.estimate.draft`) and are restored on launch | Phase 4 deliberately added persistence so work is not lost; remains device-local and estimate-only |
 | Email confirmation | Early plan: confirmation off for demo (no SMTP) | Confirmation stays **on** on the live project; demo accounts are pre-confirmed; link-first flow with optional OTP flag | Correct, secure default once dashboard email was enabled; free-plan template constraints handled with link-first auth |
-| Milestone tags | `v0.3.0-flow` and `v0.8.0-rc` planned | Only `v0.1.0-foundation`, `v1.0.0`, `v1.1.0` exist | Bookkeeping simplification after PR integration; no scope was cut |
+| Milestone tags | `v0.3.0-flow` and `v0.8.0-rc` planned | Only `v0.1.0-foundation`, `v1.0.0`, `v1.1.0`, `v1.2.0` exist | Bookkeeping simplification after PR integration; no scope was cut |
 | Phase 5 optional extras | Weigh proof photos, ratings, phone-number OTP, push, Urdu/RTL were optional | Deferred | Kept the release focused and truthful; documented 2026-12-21 |
-| `v1.1.0` release pass | Device pass expected before release | Release published after automated, live API and build verification; device pass pending | No emulator/device was available on the build host that day; gap disclosed in README, release notes and §12.11 |
+| `v1.1.0` and `v1.2.0` release passes | Device pass expected before release | Released after automated and build verification, plus live API suites for `v1.1.0` and operator-applied migrations and audit for `v1.2.0`; device pass still pending | No emulator/device was available on the build host that day; gap disclosed in README, release notes and §12.11 |
 | Collector Profile ownership | Part B owned `profile/**`; Part C had a profile tab | Shared `ProfileScreen` with Part B base, Part C collector summary, lead-owned Phases 4–5 sections and the post-`v1.1.0` avatar/account-status redesign | One screen serves both roles; split documented in §13.3 and §13.7 |
-| Seed catalogue size | Eight demo materials in five categories | 78 materials across 10 categories in `0015` and `seed.sql`, with the original eight prices unchanged | Operator-approved expansion for a fuller catalogue; the live project still shows the original eight until applied |
+| Seed catalogue size | Eight demo materials in five categories | 78 materials across 10 categories in `0015` and `seed.sql`, with the original eight prices unchanged | Operator-approved expansion for a fuller catalogue; applied to the live project on 23 December 2026 |
 | Profile pictures | Out of scope at `v1.1.0` ("no avatars") | Optional profile picture in a private `avatars` bucket with signed URLs and RPC-only metadata | Added after `v1.1.0` as an explicitly requested feature; no other media uploads were added |
 | Pickup areas | Fixed 10 Islamabad areas, 2–40 characters | 271 searchable areas in six groups plus typed "Other", 2–64 characters (`0016`) | Real Islamabad addresses rarely fit a 10-area list or 40 characters |
 | Design system revision | Kraft Ledger palette (moss, ochre, kraft) | Kraft Ledger 2.0 anchored to the SmartKabari logo (forest, leaf, lime) with logo-derived icons and splash | Kept the Kraft Ledger identity while aligning colour and assets with the product logo, as approved |
@@ -4294,10 +4318,10 @@ These items are configuration or verification, not missing code, and are listed 
 1. **Supabase Dashboard → Authentication → URL Configuration:** set **Site URL** to a real URL (not `localhost:3000`) and add `smartkabari://auth-callback` to **Redirect URLs**.
 2. **Email delivery:** configure custom SMTP or a Send Email hook so confirmation and recovery emails reach addresses outside the Supabase team.
 3. **Optional code mode:** if desired, add `{{ .Token }}` to the confirmation and recovery templates and build with `AUTH_EMAIL_OTP=true`.
-4. **Device pass:** install the current APK built from `main` (or `SmartKabari-v1.1.0.apk`) on an Android device/emulator and execute the manual checklist in §12.11; capture screenshots for the new and redesigned screens and add them to `docs/screenshots/` and Appendix E.
+4. **Device pass:** install `SmartKabari-v1.2.0.apk` from the latest GitHub release on an Android device/emulator and execute the manual checklist in §12.11 (22 rows); capture screenshots for the new and redesigned screens and add them to `docs/screenshots/` and Appendix E.
 5. **Support ticket handling:** until an admin support UI exists, train operators on the two admin support RPCs (or SQL) and the deletion-request review process.
 6. **Back up the upload keystore** and its passwords outside the repository.
-7. **Apply migrations `0014`–`0016` to the live Supabase project** in filename order (via `supabase db push` or the SQL editor), apply the updated `supabase/seed.sql`, re-run `supabase/tests/security_audit.sql` and confirm all 10 checks pass, then rebuild the APK from `main` and execute the device checklist in §12.11 (including the photo, area-picker, catalogue and launcher/splash rows).
+7. **Migrations `0014`–`0016` — done:** applied to the live Supabase project with the updated `supabase/seed.sql`, and the 10-check `supabase/tests/security_audit.sql` was run by the operator on 23 December 2026 (operator-reported; output not archived in the repository). Remaining: execute the device checklist in §12.11 on the `v1.2.0` APK and, if desired, re-run the scripted live API suites against the expanded schema.
 
 ### 16.4 Future Work
 
@@ -4326,7 +4350,7 @@ The core loop works end to end. A customer estimates value, books a pickup with 
 
 The second release, `v1.1.0`, extends the loop without weakening those rules. It adds a server-guarded Admin Review console with an audit log, link-first email verification and password recovery that work with the Free-plan Supabase mailer, saved addresses, an in-app activity feed generated by database triggers, support requests and a reviewed account-deletion workflow, onboarding, theme and preference settings, offline awareness, and accessibility polish. Most of those additions are new tables served by the same `SECURITY DEFINER` RPC pattern and tested by the same suites. After `v1.1.0`, the Kraft Ledger 2.0 redesign on `main` restyled the app around the logo palette with logo-derived branding, refreshed shared widgets, 78 materials in 10 categories, a searchable 271-area picker and optional profile pictures stored in a private bucket; it adds migrations `0014`–`0016`, which are committed but still need operator application to the live project. Automated verification now stands at 332 passing tests across 43 files with a clean analyzer and formatter; the live evidence — a 9/9 security audit from before the tenth check was added, 31/31 RPC smoke checks, 51/51 end-to-end checks, a passed concurrency race and 32/32 admin authorisation probes — belongs to the `v1.1.0` state (migrations through `0013`, eight-material seed).
 
-The project also shows where the limits are. Neither the `v1.1.0` APK nor the post-`v1.1.0` redesign has yet been walked through on a physical device, migrations `0014`–`0016` await live application, push notifications are not enabled, operators still handle support tickets and email settings outside the app, and Urdu/RTL support is future work. These are stated rather than hidden. For a course project, the important result is not only that the screens exist, but that the team can explain why every rupee is computed in one place, why two collectors cannot claim the same job, why a customer cannot read another customer's ledger, and which evidence proves each of those claims. The three-member split — one foundation and integration owner, one customer-journey owner, one collector-workspace owner — let the work proceed in parallel without merge conflicts while keeping the security and money rules under one hand.
+The project also shows where the limits are. Neither the `v1.1.0` APK nor the `v1.2.0` release has yet been walked through on a physical device, the scripted live API suites predate migrations `0014`–`0016` (which were applied on 23 December 2026), push notifications are not enabled, operators still handle support tickets and email settings outside the app, and Urdu/RTL support is future work. These are stated rather than hidden. For a course project, the important result is not only that the screens exist, but that the team can explain why every rupee is computed in one place, why two collectors cannot claim the same job, why a customer cannot read another customer's ledger, and which evidence proves each of those claims. The three-member split — one foundation and integration owner, one customer-journey owner, one collector-workspace owner — let the work proceed in parallel without merge conflicts while keeping the security and money rules under one hand.
 
 ---
 
@@ -4546,6 +4570,7 @@ The decision log is maintained in `docs/00_MASTER_SPEC.md` §13.4. This summary 
 | 2026-12-23 | Replace the 10-area dropdown and 40-character area limit with a searchable 271-area picker in six groups plus typed "Other", 2–64 characters, in UI validators, `0016` and three recreated RPCs | Islamabad addresses rarely fit a 10-area list or 40 characters; the database stores the chosen text with the same length rule everywhere |
 | 2026-12-23 | Home quick actions become six equal tiles in a 2×3 grid (Book a pickup, Rates, Pickups, Saved addresses, Activity, Support) | Gives Activity and Saved addresses equal prominence and keeps the primary action first; matches the redesign plan §4.9 |
 | 2026-12-23 | The redesign and its migrations (`0014`–`0016`) and expanded seed are committed to `main` before live application; the existing `v1.1.0` release and its live evidence stay labelled as such | Keeps the report truthful about what the live project and published APK actually contain while the operator applies the new migrations |
+| 2026-12-23 | Operator applied migrations `0014`–`0016`, the expanded 78-material seed and the 10-check audit to the live project (operator-reported); release `v1.2.0+3` built from `main` (332 tests, clean analyze, signed release APK `SmartKabari-v1.2.0.apk`) and published on GitHub Releases | Publishes the Kraft Ledger 2.0 redesign; the device pass (§12.11) and a live re-run of the API suites against the expanded schema remain follow-ups |
 
 ---
 

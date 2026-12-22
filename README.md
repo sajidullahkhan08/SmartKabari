@@ -2,13 +2,13 @@
 
 SmartKabari is an Android Flutter app for transparent scrap pickups: published
 reference prices, real weighed records, server-calculated totals, and a numbered
-cash receipt. This repository contains the completed `v1.0.0` implementation of
-the FOC/BSCS/F23-B semester project.
+cash receipt. This repository contains the complete implementation of the
+FOC/BSCS/F23-B semester project, currently at release `v1.2.0`.
 
 - **Stack:** Flutter, Riverpod, go_router, Supabase (Postgres, Auth, Realtime).
 - **Package:** `smartkabari`
 - **Android application id:** `com.smartkabari.mobile`
-- **Version:** `1.1.0+2` (versionName `1.1.0`, versionCode `2`)
+- **Version:** `1.2.0+3` (versionName `1.2.0`, versionCode `3`)
 - **Minimum Android SDK:** 24 (release APK targets SDK 36)
 
 ## Screenshots
@@ -134,7 +134,7 @@ lib/data/local/      device-local settings storage
 lib/features/        auth, admin, onboarding, home, catalog, estimate,
                      request, pickups, booking, addresses, collector,
                      notifications, profile, settings, support, shell, gallery
-supabase/            migrations 0001-0013, seed, and security audit
+supabase/            migrations 0001-0016, seed, and security audit
 test/                unit tests, widget tests, and hand-written fakes
 docs/                master spec, Part A/B/C work packages, screenshots
 ```
@@ -198,12 +198,15 @@ collectors never see the entry, and the admin RPCs reject non-admin callers.
 
 ## Live demo project
 
-The Supabase project is deployed and migrated through `0013` (including
-`admin_users`, review metadata, the `admin_audit_log`, saved addresses,
-notifications, support requests and the account-deletion workflow); the seed
-produced 8 active materials, all with current prices (newspaper 3000, cardboard
-2200, PET 6000, hard plastic 3500, aluminium 32000, iron/steel 9000, glass 200,
-e-waste 15000 paisa/kg). The owner account is seeded in the `admin_users`
+The Supabase project is deployed and migrated through `0016`: `0001`–`0013`
+cover the core schema, `admin_users`, review metadata, the `admin_audit_log`,
+saved addresses, notifications, support requests and the account-deletion
+workflow; `0014` adds profile pictures and the private `avatars` bucket;
+`0015` widens the catalogue to 78 active materials across 10 categories;
+`0016` widens the area limit to 2–64 characters. The expanded seed and the
+10-check `supabase/tests/security_audit.sql` were applied/run on the live
+project by the operator on 23 December 2026 (operator-reported; output not
+archived in the repository). The owner account is seeded in the `admin_users`
 allowlist for live review-console use.
 
 Demo accounts exist in the live project (emails only; passwords are never
@@ -259,6 +262,11 @@ estimated-weight guidance and step semantics, earnings summary cards/period
 filters/search/day grouping/receipt links, profile appearance/alerts
 persistence, link tiles, collector stats/deletion badge, and 200% text-scale
 checks on the main screens.
+
+Current verified result (2026-12-23, `v1.2.0+3`): `dart format` clean,
+`flutter analyze` reports no issues, and **332 tests pass** across 43 test
+files, including the Kraft Ledger 2.0 redesign, profile avatars, the expanded
+catalogue and the area picker.
 
 The live database security audit (`supabase/tests/security_audit.sql`) passes
 all nine checks:
@@ -375,7 +383,27 @@ flutter test
 flutter build apk --release --dart-define-from-file=config/dev.json
 ```
 
-Verified `v1.1.0+2` release artifact (2026-12-21, built locally on Windows
+Verified `v1.2.0+3` release artifact (2026-12-23, built locally on Windows
+without an Android device or emulator), published as `SmartKabari-v1.2.0.apk`
+on the GitHub `v1.2.0` release:
+
+- Path: `build/app/outputs/flutter-apk/app-release.apk`
+- Size: 60,876,202 bytes (58.1 MB)
+- SHA-256: `41EADAACB50109674274FEC2A12A6135E0B572279C0B6B13B369E065E6704F7B`
+- Signer: `CN=SmartKabari, OU=Mobile, O=SmartKabari, L=Islamabad, C=PK`
+  (release key from the local git-ignored `android/key.properties`; certificate
+  SHA-256 `48b93f7ddf8b574cee04b6a7ffe5d0c7d06dfa2ac36c9e6e6df97d7035eaac97`)
+- Package: `com.smartkabari.mobile`, versionCode `3`, versionName `1.2.0`
+- minSdk `24`, targetSdk `36`, launchable activity
+  `com.smartkabari.smartkabari.MainActivity`
+- Manifest permission: `android.permission.INTERNET`, plus the
+  `smartkabari://auth-callback` deep-link intent filter.
+- Contents: Kraft Ledger 2.0 redesign, profile pictures, 78-material /
+  10-category catalogue, 271-area picker (migrations `0014`–`0016`).
+- Not installed on a device/emulator during this pass; the manual on-device
+  checklist is in the project report §12.11.
+
+Earlier `v1.1.0+2` release artifact (2026-12-21, built locally on Windows
 without an Android device or emulator):
 
 - Path: `build/app/outputs/flutter-apk/app-release.apk`
@@ -430,11 +458,14 @@ versionCode `1`, versionName `1.0.0`, attached to the GitHub `v1.0.0` release.
 - **Deferred optional extras:** weigh proof photos, ratings and phone-number
   OTP were optional in Phase 5 and are not implemented. Urdu/RTL localisation
   was optional and is deferred.
-- **Device-level verification gap:** the Phase 0–6 additions were verified via
-  unit/widget tests, `flutter analyze`, a debug APK build, and live Supabase
-  scripts. No Android emulator or physical device was available this pass, so
-  new-screen screenshots, TalkBack walkthroughs, and 200% text-scale checks on
-  a device are unverified beyond the widget tests.
+- **Device-level verification gap:** the Phase 0–6 additions and the Kraft
+  Ledger 2.0 redesign (release `v1.2.0+3`) were verified via unit/widget tests,
+  `flutter analyze`, the signed release build, and live Supabase scripts plus
+  the operator-applied migrations and audit. No Android emulator or physical
+  device was available this pass, so new-screen screenshots, TalkBack
+  walkthroughs, avatar upload, area picker and 200% text-scale checks on a
+  device are unverified beyond the widget tests; the manual checklist is in the
+  project report §12.11.
 - **Scope:** CO₂/impact screens, maps, SMS/email providers, and paid services
   are out of scope for v1.
 

@@ -2101,6 +2101,7 @@ Never run a "seed" that creates fake auth users or fake bookings for the demo. T
 | 2026-12-21 | Phase 6: release `v1.1.0+2` after passing tests, clean `flutter analyze`, live audit 9/9, RPC smoke 31/31, E2E 51/51, race test pass, and a debug APK build; Supabase Dashboard email-template/redirect steps remain an operator follow-up | Documents verified evidence and separates what was proven (live API/DB + widget tests) from what still needs an Android device (new-screen screenshots, TalkBack, 200% device pass) |
 | 2026-12-21 | Free-plan auth: make the app link-first (confirmation + recovery links opened on the same phone via `smartkabari://auth-callback`); move 6-digit code fields behind `--dart-define=AUTH_EMAIL_OTP=true` (`AuthConfig.emailOtpEnabled`); add `RecoveryAwarePkceStorage` so cold-start recovery links open `/reset-password` | Free projects created on/after 2026-06-03 using the built-in mailer cannot edit auth email templates (locked to link-only defaults) and the built-in mailer only reaches team addresses (max 2/hour). Link-first matches what Supabase actually sends; custom SMTP / Send Email hook (free) unlocks `{{ .Token }}` templates and real delivery, at which point the flag re-enables code entry |
 | 2026-12-21 | Production prep: branded adaptive/legacy launcher icons (Kraft Ledger moss/paper "SK" slip), optional release signing via git-ignored `android/key.properties` (falls back to debug signing), README/spec free-plan notes | A release APK should not ship with the default Flutter icon or rely on an unconfigured signing step; keeping secrets out of Git preserves the repository's security contract |
+| 2026-12-23 | Release `v1.2.0+3`: publishes the Kraft Ledger 2.0 redesign (profile pictures, 78-material catalogue, 271-area picker, launcher icon and splash); operator applied migrations `0014`–`0016` and the expanded seed and ran the 10-check audit | Release commit built after 332 passing tests and a clean `flutter analyze`; device pass pending |
 
 New decisions are appended here by Sajid with date, decision and reason.
 
@@ -2116,6 +2117,35 @@ New decisions are appended here by Sajid with date, decision and reason.
 - Phosphor Icons: https://phosphoricons.com
 
 ### 13.6 Release notes
+
+**v1.2.0+3 (2026-12-23, published on GitHub Releases; device pass pending)**
+
+- Kraft Ledger 2.0 redesign: palette and assets anchored to the SmartKabari
+  logo (forest, leaf, lime), refreshed shared widgets, logo emblem on Welcome,
+  adaptive/legacy launcher icon and Android 12+ splash, six Home quick-action
+  tiles. The Kraft Ledger identity is kept; the automatic `Kraft Ledger 2.0`
+  tokens replace the moss/ochre palette.
+- Profile pictures: migration `0014` adds `profiles.avatar_path` /
+  `avatar_updated_at`, a private `avatars` bucket (2 MB, jpeg/png/webp) with
+  owner-folder `storage.objects` policies, `set_my_avatar` / `clear_my_avatar`
+  RPCs, and one-hour signed URLs in the app; removing a photo restores initials.
+- Catalogue expansion: migration `0015` widens the category check to 10
+  categories (adds textile, rubber, battery, organic, construction), upserts
+  78 materials and appends one reference price per material where none exists;
+  the Battery category shows a safety banner.
+- Area picker: migration `0016` widens the area limit to 2–64 characters and
+  recreates `create_booking`, `update_my_profile` and `save_saved_address`; the
+  app offers 271 searchable Islamabad areas in six groups plus typed "Other".
+- Verification: `dart format` clean; `flutter analyze` no issues; 332 tests
+  pass across 43 files; signed release APK `SmartKabari-v1.2.0.apk` built from
+  `main` and published as release `v1.2.0`, version `1.2.0+3` (versionCode 3).
+- Live project: the operator applied migrations `0014`–`0016`, the updated
+  `supabase/seed.sql` (78 materials across 10 categories) and ran the 10-check
+  `supabase/tests/security_audit.sql` on 23 December 2026 (operator-reported;
+  output not archived in the repository).
+- Pending: on-device pass of report §12.11 (22 rows) and screenshots for the
+  redesigned screens; the scripted live API suites still date from the
+  `v1.1.0` schema.
 
 **v1.1.0+2 (2026-12-21, source-complete; release pass pending an Android device)**
 
