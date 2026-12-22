@@ -25,7 +25,7 @@
 | **4968-FOC/BSCS/F23-B** | **Muhammad Nouman Rana** | Customer path — catalogue, material detail, estimate, request pickup, pickups history, receipt, profile |
 | **4980-FOC/BSCS/F23-B** | **Hasnain Ahmed** | Collector (kabariwala) workspace — open jobs, atomic accept, active jobs, trip start, weighing, earnings, profile |
 
-> This report is written against the actual repository state on `main` — the `v1.1.0` release commit `07b7925`, followed by the Kraft Ledger 2.0 redesign at commit `9f402f2` — with migrations `0014`–`0016` in the repository. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains. Live verification evidence (security audit, RPC smoke, end-to-end matrix and admin probes) was gathered against the live project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded seed are pending operator application (§15.2, §16.3).
+> This report is written against the actual repository state on `main` — the `v1.1.0` release commit `07b7925`, followed by the Kraft Ledger 2.0 redesign at commit `4d73fe8` — with migrations `0014`–`0016` in the repository. Every count, route, table, RPC, test figure and artifact hash in this document was taken from the repository and the live verification records it contains. Live verification evidence (security audit, RPC smoke, end-to-end matrix and admin probes) was gathered against the live project in its `v1.1.0` state: migrations `0001`–`0013` applied and the eight-material seed. Migrations `0014`–`0016` and the expanded seed are pending operator application (§15.2, §16.3).
 
 ---
 
@@ -3885,7 +3885,7 @@ The repository history tells the story of the project in order. Representative c
 | v1.0.0 | `719287d` | Sajid | Complete A7 integration pass — tagged `v1.0.0` |
 | Phases 0–6 | `0b50357` | Sajid | Complete phases 0–6: OTP/link auth foundations, admin review, notifications, addresses, support, polish, tests |
 | v1.1.0 | `07b7925` | Sajid | Free-plan link-first auth, branded icons, release signing setup — tagged `v1.1.0` |
-| redesign | `9f402f2` | Sajid | Kraft Ledger 2.0 redesign: logo palette and brand assets, shared widget refresh, 271-area picker, 78-material catalogue, profile avatars, migrations `0014`–`0016` |
+| redesign | `4d73fe8` | Sajid | Kraft Ledger 2.0 redesign: logo palette and brand assets, shared widget refresh, 271-area picker, 78-material catalogue, profile avatars, migrations `0014`–`0016` |
 
 **Tags and releases**
 
